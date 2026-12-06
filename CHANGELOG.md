@@ -2,6 +2,17 @@
 
 ## Unreleased — research foundation update (2026-09-09)
 
+- Added `bridge.unit_packet`: a reading in the layout a unit broadcasts, both
+  MiCS-6814 packages with `_A` / `_B` suffixes and each die's number repeated
+  under all of its gas keys. `ble_frame` (the SDK's un-suffixed list) is unchanged.
+
+- Fixed the wall slide returning a position inside a solid cell from a concave
+  corner (reported from house-sized grids with a draft; the next step then
+  raised "movement cannot start inside an obstacle cell"). A wall contact now
+  keeps every coordinate strictly inside the cell the sweep has verified, and
+  `collide_and_slide` never returns a solid position. Added corner regression
+  tests.
+
 - Integrated the optional PyPI `scentience` SDK through the `bridge` extra,
   SDK-shaped NumPy world readings, stable compound arrays and SDK-owned OVL
   mapping. Added an offline example and tests against the real client with

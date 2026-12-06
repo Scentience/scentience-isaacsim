@@ -47,6 +47,11 @@ separate UIDs so temporal windows stay independent. CO₂ and environmental
 channels remain the shared device channels. Standalone SCD/EmStat profiles
 retain their own schemas and do not impersonate Scentience hardware.
 
+A unit itself broadcasts both MOX packages with `_A` / `_B` suffixes, each die's
+number repeated under every gas that die serves (`C2H5OH_A`, `CO_A`, ...).
+`unit_packet(reading, device_config=device.cfg)` builds that layout from the same
+inversion; `ble_frame` keeps the SDK's un-suffixed compound list, one side at a time.
+
 The SDK reports compounds while this simulator exposes 11 instrument channels.
 The bridge performs a static primary-analyte inversion for RED → ethanol,
 NH₃ → ammonia and OX → NO₂, including the opposite OX response polarity.

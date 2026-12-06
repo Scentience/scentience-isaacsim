@@ -196,6 +196,15 @@ class OccupancyGrid:
             if not active.size:
                 break
             position, blocked, escaped = self._sweep(out[active], target[active])
+            # Invariant: a returned position is never inside a solid cell. The
+            # sweep keeps contact points strictly inside the cell it has
+            # verified; this covers the remaining case, an endpoint within
+            # rounding of a face that the traversal and the cell lookup place on
+            # opposite sides. Such a point stays at the start of its sweep.
+            solid = self.state_at(position) == OBSTACLE
+            if solid.any():
+                position[solid] = out[active][solid]
+                blocked[solid] = True
             out[active] = position
             outlet[active] = escaped
             # Keep the original tangential destination, but remove every
@@ -283,6 +292,23 @@ class OccupancyGrid:
                 # same instant another coordinate hits a wall. Do not start a
                 # second sweep inside that outlet and pass through it unseen.
                 outlet[ids] |= self.state_at(position[ids]) == OUTLET
+                # Keep every coordinate of a wall contact strictly inside the
+                # cell the traversal has verified. A filament pressed into a
+                # concave corner is blocked on one axis at t ~ 1e-12 while the
+                # tangential coordinates advance by t * delta; within a few
+                # steps that creep rounds a coordinate onto the next face, the
+                # cell lookup then reports the neighbouring (solid) cell, and
+                # the following sweep starts inside it and is returned
+                # unchecked. The clamp moves a point by at most one skin.
+                hit_ids = ids[hit[contact]]
+                if hit_ids.size:
+                    low = self.origin + cell[hit_ids] * self.cell_size
+                    high = low + self.cell_size
+                    bound = np.maximum(self.cell_size, np.abs(self.origin))
+                    low_skin = 16 * eps * np.maximum(np.abs(low), bound)
+                    high_skin = 16 * eps * np.maximum(np.abs(high), bound)
+                    position[hit_ids] = np.clip(position[hit_ids], low + low_skin,
+                                                high - high_skin)
 
             advancing = ~contact
             ids = active[advancing]

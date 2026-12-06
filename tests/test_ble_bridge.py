@@ -23,3 +23,20 @@ def test_frame_schema_and_zero_omission():
     reading["chem_left_red"] = 0.2                       # strong ethanol response
     f2 = ble_frame(reading, timestamp="2026-01-01T00:00:00Z")
     assert f2["C2H5OH"] > 0
+
+
+def test_unit_packet_has_both_packages_and_repeats_each_die():
+    from scentience_olfaction.bridge import PACKAGE_DIE_KEYS, unit_packet
+    reading = {"chem_left_red": 0.2, "chem_left_nh3": 0.5, "chem_left_ox": 1.0,
+               "chem_right_red": 0.3, "chem_right_nh3": 1.0, "chem_right_ox": 1.0,
+               "co2_ppm": 420.0, "temperature_c": 21.0,
+               "relative_humidity": 45.0, "ec1": 0.0, "ec2": 0.0}
+    p = unit_packet(reading, timestamp="2026-01-01T00:00:00Z")
+    left = ble_frame(reading, timestamp="2026-01-01T00:00:00Z", side="left")
+    right = ble_frame(reading, timestamp="2026-01-01T00:00:00Z", side="right")
+    assert {p[f"{k}_A"] for k in PACKAGE_DIE_KEYS["red"]} == {left["C2H5OH"]}
+    assert {p[f"{k}_B"] for k in PACKAGE_DIE_KEYS["red"]} == {right["C2H5OH"]}
+    assert p["NH3_A"] == left["NH3"] and "NH3_B" not in p       # clean die omitted
+    assert not any(k.startswith(("NO2_", "NO_")) for k in p)    # OX at baseline
+    assert p["CO2"] == 420.0 and p["UID"] == "SIM001" and "C2H5OH" not in p
+    assert not any(k.startswith(("BATT_", "STATUS_", "_sim")) for k in p)

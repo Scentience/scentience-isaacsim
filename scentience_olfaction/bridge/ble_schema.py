@@ -98,3 +98,42 @@ def ble_frame(reading: Mapping[str, float], uid: str = "SIM001",
     if round(co2, 1) > 0:
         frame["CO2"] = round(float(co2), 1)
     return frame
+
+
+# What a unit puts on the air differs from the SDK's documented compound list:
+# each of its two MiCS-6814 packages (A = die 1 / "left", B = die 2 / "right")
+# reports one number per sensing die, repeated under every gas that die serves.
+PACKAGE_DIE_KEYS = {
+    "red": ("C2H5OH", "CO", "H2", "CH4", "C3H8", "C4H10"),
+    "nh3": ("NH3",),
+    "ox": ("NO2", "NO"),
+}
+
+
+def unit_packet(reading: Mapping[str, float], uid: str = "SIM001",
+                timestamp: str | None = None, pressure_hpa: float = 1010.0, *,
+                device_config: DeviceConfig | None = None) -> dict:
+    """Map one ScentienceV1 reading to the packet layout a unit broadcasts.
+
+    Both packages appear with ``_A`` / ``_B`` suffixes, and each die's
+    primary-analyte equivalent (the same static inversion as :func:`ble_frame`)
+    is repeated under all of that die's keys, e.g. ``C2H5OH_A`` and ``CO_A``.
+    Values not above zero are omitted. Battery, status and inertial keys are
+    not invented. The firmware declares no unit for these numbers; this
+    simulated packet carries ppm equivalents.
+    """
+    packet = None
+    for side, package in (("left", "A"), ("right", "B")):
+        frame = ble_frame(reading, uid=uid, timestamp=timestamp, pressure_hpa=pressure_hpa,
+                          device_config=device_config, side=side, include_sim_metadata=False)
+        if packet is None:
+            timestamp = frame["TIMESTAMP"]
+            packet = {k: frame[k] for k in ("UID", "TIMESTAMP", "ENV_temperatureC",
+                                            "ENV_humidity", "ENV_pressureHpa")}
+            if "CO2" in frame:
+                packet["CO2"] = frame["CO2"]
+        for die, primary in (("red", "C2H5OH"), ("nh3", "NH3"), ("ox", "NO2")):
+            if primary in frame:
+                for key in PACKAGE_DIE_KEYS[die]:
+                    packet[f"{key}_{package}"] = frame[primary]
+    return packet
