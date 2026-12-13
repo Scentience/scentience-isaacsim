@@ -47,7 +47,7 @@ def sensor_module(monkeypatch):
             self._is_outdated = torch.ones(3, dtype=torch.bool)
 
         def _resolve_rigid_body_ancestor_expr(self):
-            return "env_.*/Robot/base", None, None
+            return "/World/envs/env_[^/]+/Robot/base", None, None
 
         def update(self, dt, force_recompute=False):
             if not self.is_initialized:
@@ -91,14 +91,18 @@ def sensor_module(monkeypatch):
     class PhysxManager:
         @classmethod
         def get_physics_sim_view(cls):
-            return SimpleNamespace(create_rigid_body_view=lambda expr: view)
+            def create_view(expr):
+                view.expr = expr
+                return view
+            return SimpleNamespace(create_rigid_body_view=create_view)
 
     modules = {name: ModuleType(name) for name in (
         "isaaclab", "isaaclab.sensors", "isaaclab.utils", "isaaclab.utils.configclass",
-        "isaaclab.sim", "isaaclab_physx", "isaaclab_physx.physics")}
+        "isaaclab.sim", "isaaclab.sim.utils.queries", "isaaclab_physx", "isaaclab_physx.physics")}
     modules["isaaclab.sensors"].SensorBase = Base
     modules["isaaclab.sensors"].SensorBaseCfg = BaseCfg
     modules["isaaclab.utils.configclass"].configclass = configclass
+    modules["isaaclab.sim.utils.queries"].path_expr_to_glob = lambda expr: expr.replace("[^/]+", "*")
     modules["isaaclab.sim"].SimulationContext = SimpleNamespace(
         instance=lambda: SimpleNamespace(physics_manager=PhysxManager))
     modules["isaaclab_physx.physics"].PhysxManager = PhysxManager
@@ -217,6 +221,17 @@ def test_three_dimensional_mount_child_frame_and_stereo(sensor_module):
     assert torch.allclose(data.probe_pos_w[0, 1], torch.tensor([1.22, -1., 1.]), atol=1e-6)
     assert not bool(data.valid.any())
     assert torch.count_nonzero(data.channels) == 0
+
+
+def test_lazy_physx_reference_and_clone_glob(sensor_module):
+    manager = sys.modules["isaaclab_physx.physics"].PhysxManager
+    context = sys.modules["isaaclab.sim"].SimulationContext
+    ref = f"{manager.__module__}:{manager.__qualname__}"
+    context.instance = lambda: SimpleNamespace(physics_manager=ref)
+    assert make_sensor(sensor_module)._view.expr == "/World/envs/env_*/Robot/base"
+    context.instance = lambda: SimpleNamespace(physics_manager="other.backend:PhysxManager")
+    with pytest.raises(RuntimeError, match="PhysX only"):
+        make_sensor(sensor_module)
 
 
 def test_view_count_must_match_clone_count(sensor_module):
@@ -456,3 +471,25 @@ def test_numpy_reset_without_randomization_preserves_calibration():
     before = [m.r0 for m in batch.units[0].device.mox]
     batch.reset([0], randomize=False)
     assert [m.r0 for m in batch.units[0].device.mox] == before
+
+
+def test_smoke_summary_distinguishes_response_from_valid_stereo_exposure():
+    from scripts.verify_in_isaac import summarize
+
+    arrays = dict(valid=np.array([[False], [True]]),
+                  channels=np.array([[[0.]], [[0.92]]]),
+                  ground_truth=np.array([[[20.]], [[0.]]]),
+                  ground_truth_right=np.zeros((2, 1, 1)))
+    summary = summarize(arrays, ["red"])
+    assert summary["exposure"] == "binding-only"
+    assert summary["channel_ranges"]["red"] == [0.92, 0.92]
+    arrays["ground_truth_right"][1] = 3.
+    summary = summarize(arrays, ["red"])
+    assert summary["max_left_ppm"] == 0 and summary["max_right_ppm"] == 3.
+    assert summary["max_ground_truth_ppm"] == 3.
+    arrays["ground_truth_right"][1] = np.nan
+    with pytest.raises(ValueError, match="nonfinite"):
+        summarize(arrays, ["red"])
+    arrays["valid"][:] = False
+    with pytest.raises(ValueError, match="missing valid"):
+        summarize(arrays, ["red"])

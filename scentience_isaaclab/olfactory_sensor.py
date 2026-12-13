@@ -13,7 +13,7 @@ import torch
 from ._torch import as_torch, indices, quaternion, quat_apply, quat_inverse_apply, quat_mul
 from .backends import build_backends
 
-# Broken/pre-AppLauncher Isaac imports must fail visibly. Pure adapters and
+# Broken Isaac imports must fail visibly. Pure adapters and
 # MDP terms remain importable without Isaac; this actual subclass requires it.
 from isaaclab.sensors import SensorBase, SensorBaseCfg
 from isaaclab.utils.configclass import configclass
@@ -85,15 +85,18 @@ class OlfactorySensor(SensorBase):
     def _initialize_impl(self):
         super()._initialize_impl()
         import isaaclab.sim as sim_utils
+        from isaaclab.sim.utils.queries import path_expr_to_glob
         from isaaclab_physx.physics import PhysxManager
 
-        if sim_utils.SimulationContext.instance().physics_manager is not PhysxManager:
+        # Lab 3.0 can store the manager as a lazily resolved module:class reference.
+        manager = sim_utils.SimulationContext.instance().physics_manager
+        if manager is not PhysxManager and manager != f"{PhysxManager.__module__}:{PhysxManager.__qualname__}":
             raise RuntimeError("OlfactorySensor currently supports Isaac Lab PhysX only")
         if not math.isfinite(self.cfg.update_period) or self.cfg.update_period < 0:
             raise ValueError("update_period must be finite and nonnegative")
         self._physics_sim_view = PhysxManager.get_physics_sim_view()
         expr, fixed_pos, fixed_quat = self._resolve_rigid_body_ancestor_expr()
-        self._view = self._physics_sim_view.create_rigid_body_view(expr.replace(".*", "*"))
+        self._view = self._physics_sim_view.create_rigid_body_view(path_expr_to_glob(expr))
         if self._view.count != self._num_envs:
             raise RuntimeError(f"prim_path must resolve one rigid body per environment: "
                                f"{self._view.count} bodies for {self._num_envs} environments")

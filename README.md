@@ -1,8 +1,8 @@
 # Scentience Olfaction for NVIDIA Isaac Sim and Isaac Lab
 
 [![Paper](https://img.shields.io/badge/arXiv-2602.19577-b31b1b)](https://arxiv.org/abs/2602.19577)
-[![Isaac Sim](https://img.shields.io/badge/Isaac%20Sim-6.x-76B900)](https://github.com/isaac-sim/IsaacSim)
-[![Isaac Lab](https://img.shields.io/badge/Isaac%20Lab-3.x-76B900)](https://github.com/isaac-sim/IsaacLab)
+[![Isaac Sim target](https://img.shields.io/badge/Isaac%20Sim%20target-6.2.0-76B900)](https://github.com/isaac-sim/IsaacSim/releases/tag/v6.2.0)
+[![Isaac Lab source](https://img.shields.io/badge/Isaac%20Lab%20source-3.0.0-76B900)](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.0.0)
 
 ![Scentience robot olfaction demonstration](media/scentience_robot.gif)
 
@@ -17,28 +17,61 @@ conventional Isaac Sim and Isaac Lab workflows.
 Developed by Kordel France and Scentience, Inc. The Scentience models build on
 the research listed in [CITATION.cff](CITATION.cff).
 
-## Quick start
+## Standalone Python quick start
 
-Python 3.10 or newer; use the Python version required by your Isaac installation
-when running inside Isaac Sim.
+Run from the Scentience checkout with Python 3.10 or newer. The CPU checks
+below used Python 3.12.13 on macOS arm64.
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate
 python -m pip install -e .
 python examples/01_minimal.py
 ```
 
+The example prints one final reading. A passing plume can leave the probe in
+clean air by then. Sample throughout the run to see both the changing ethanol
+concentration and the slower virtual sensor response.
+
 ```python
 from scentience_olfaction import OlfactionWorld
 
-world = OlfactionWorld.simple()
-world.step(0.05)
-reading = world.read((5.0, 0.0, 1.0))  # instrument output; each read advances the device
-truth = world.truth((5.0, 0.0, 1.0))   # ppm, for evaluation and debugging
+world = OlfactionWorld.simple(seed=0)
+probe = (5.0, 0.0, 1.0)
+ppm, red = [], []
+for _ in range(200):
+    world.step(0.05)
+    ppm.append(world.truth(probe)["ethanol"])
+    red.append(world.read(probe)["chem_left_red"])  # one device update per read
+print("Peak and final ethanol (ppm)", max(ppm), ppm[-1])
+print("Left RED resistance ratio range", min(red), max(red))
 ```
 
 NumPy is the only required dependency. Optional extras are `viz`, `envs`,
 `gpu`, `torch`, `train`, `bridge`, and `dev`. See [setup](SETUP.md) for installation,
 validation, and common problems.
+
+## Isaac Lab 3.0 adapter
+
+The adapter targets **Isaac Lab 3.0.0 with Isaac Sim 6.2.0 and Isaac Sim PhysX**.
+On December 13, 2026, the official Lab source passed the configuration and
+launcher checks on CPU. A separate fixed-probe test exercised Warp transport
+and Torch sensor responses. **Live Kit and PhysX validation is pending.**
+
+See the [compatibility record](docs/ISAAC_COMPATIBILITY.md) for the exact
+CPU environment, results and setup on an NVIDIA host. After installing this
+checkout in Lab's active Python 3.12 environment, run from the **v3.0.0**
+Lab checkout, replacing `/repo` with the absolute Scentience path.
+
+```bash
+./isaaclab.sh -p /repo/scripts/validate_install.py --headless
+./isaaclab.sh -p /repo/scripts/verify_in_isaac.py --headless --robot cuboid --out /repo/runs/cuboid
+```
+
+Inspect both probes in `runs/cuboid.npz` and the channel ranges in
+`runs/cuboid.json`. Zero concentration at both probes counts as binding only.
+This fixture cannot establish robot compatibility, physical sensor calibration
+or sim-to-real performance.
 
 ## Capabilities
 
@@ -119,13 +152,9 @@ Examples also cover [walls and wind](examples/02_walls_and_wind.py),
 [stereo sensing](examples/05_stereo_olfaction.py), and
 [manufacturer sensors](examples/06_configurable_sensors.py).
 
-## Isaac compatibility and scientific validation
+## Scientific validation
 
-The maintainer verified the original integration in Isaac Sim 6.x / Isaac Lab
-3.x. The revised adapter targets that API; its current validation status and
-live checks are recorded in [Isaac compatibility](docs/ISAAC_COMPATIBILITY.md).
-Offline checks do not establish that every robot asset works in a live scene.
-The [validation record](docs/VALIDATION.md) lists the local test, packaging,
+The [validation record](docs/VALIDATION.md) lists earlier local test, packaging,
 training and visualization results, along with the remaining hardware checks.
 
 ```bash

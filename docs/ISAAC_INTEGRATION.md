@@ -7,22 +7,17 @@ consists of CPU contract tests and official tagged-source inspection. See
 
 ## Upstream contract and scope
 
-The integration follows the [current upstream project generator](https://isaac-sim.github.io/IsaacLab/v3.0.0-beta2/source/overview/own-project/template.html),
-launched with `./isaaclab.sh --new`. The old
-[IsaacLabExtensionTemplate](https://github.com/isaac-sim/IsaacLabExtensionTemplate)
-was archived in September 2025. It is not the current template.
-
-Source inspection used official `v3.0.0-beta2`. Later Lab 3 revisions can change
-backend APIs, so run the contract check against the exact installed revision.
-The [Lab 3 migration guide](https://isaac-sim.github.io/IsaacLab/develop/source/migration/migrating_to_isaaclab_3-0.html)
-explains the backend split. This olfactory sensor currently supports **PhysX**,
-with torch observations; it does not claim Newton or OvPhysX support.
+The adapter targets the [Isaac Lab 3.0.0 release](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.0.0)
+with Isaac Sim 6.2.0 and **Isaac Sim PhysX**. Its observations use Torch.
+Newton and OvPhysX are unsupported. Check the exact revision using the
+[compatibility record](ISAAC_COMPATIBILITY.md) before changing backends or versions.
 
 - `SensorBase._initialize_impl()` establishes clone count and Warp timestamps.
   The subclass calls it before allocating views or per-environment models.
 - Physics views are acquired at PHYSICS_READY through
-  `isaaclab_physx.physics.PhysxManager`. A rigid object exposes `root_view`;
-  `root_physx_view` is a deprecated compatibility alias and is not used here.
+  `isaaclab_physx.physics.PhysxManager`. Lab can supply the class or its lazy
+  reference. As in the standard Imu, `path_expr_to_glob` converts clone path
+  expressions such as `env_[^/]+` to `env_*` for the PhysX view.
 - `_update_buffers_impl(env_mask)` receives a Warp boolean mask. Masks take
   priority over indices in `reset(env_ids=None, env_mask=None)`. Empty selections
   do nothing; unselected device/plume state and measurements are preserved.
@@ -34,13 +29,15 @@ with torch observations; it does not claim Newton or OvPhysX support.
   `orientation_wxyz` argument into an Isaac offset without reordering it.
 
 The corresponding official sources are
-[SensorBase](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab/isaaclab/sensors/sensor_base.py),
-[PhysX Imu](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab_physx/isaaclab_physx/sensors/imu/imu.py),
-and [RigidObject](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab_physx/isaaclab_physx/assets/rigid_object/rigid_object.py).
+[SensorBase](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0/source/isaaclab/isaaclab/sensors/sensor_base.py),
+[PhysX Imu](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0/source/isaaclab_physx/isaaclab_physx/sensors/imu/imu.py),
+and [RigidObject](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0/source/isaaclab_physx/isaaclab_physx/assets/rigid_object/rigid_object.py).
 
 ## Attach to a robot
 
-Launch `AppLauncher` before importing sensors, assets, scenes or PhysX APIs.
+Use `launch_simulation` with an explicit `PhysxCfg()` as in
+[the smoke script](../scripts/verify_in_isaac.py). Create the simulation
+context and scene inside the launch block so Kit is running first.
 Place these entries in your existing `InteractiveSceneCfg` alongside the robot:
 
 ```python
@@ -216,7 +213,7 @@ sensor extension. Lab 3 Imu exposes `ang_vel_b` (rad/s) and `lin_acc_b` (proper
 acceleration, m/s²) in the **IMU frame**. Proper acceleration is zero in freefall
 and +g upward at rest. Pose, linear velocity and projected gravity are not Imu
 measurements. Use a separate Pva/estimator only where that information is justified.
-See [official Imu data contract](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab/isaaclab/sensors/imu/base_imu_data.py).
+See [official Imu data contract](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0/source/isaaclab/isaaclab/sensors/imu/base_imu_data.py).
 
 ```python
 from scentience_isaaclab.imu import read_imu
@@ -238,13 +235,9 @@ or accepts an explicitly supplied capture timestamp. Missing clocks fail;
 wall-clock time is never substituted. Its `valid` flag means positive capture
 time, not a claim that a reset derivative transient has settled.
 
-**Beta2 IMU cadence:** its PhysX implementation differentiates velocity using
-its last `update(dt)` interval. Use `ImuCfg(update_period=0.0)` and either read
-Imu every physics step or set `lazy_sensor_update=False`. Sparse lazy reads
-with that implementation can distort acceleration. Initial velocity changes
-and resets can still produce derivative transients; discard warmup samples for
-quantitative checks. Newer Lab 3 implementations may use solver acceleration;
-check the installed source before changing cadence assumptions.
+Lab 3.0.0's PhysX Imu reads solver acceleration. The smoke uses
+`ImuCfg(update_period=0.0)` and reads the Imu every physics step. Keep
+the per-step cadence when comparing IMU and nose capture times.
 
 MDP terms include `gas_channels` (optional named subset), `gas_sample_age`,
 `gas_sample_valid`, `imu_specific_force`, `imu_angular_velocity`, and IMU

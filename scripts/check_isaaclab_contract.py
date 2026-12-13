@@ -90,6 +90,17 @@ def check_sources(sources):
             if name not in text:
                 raise ValueError(f"PhysX Imu no longer uses {name}")
 
+    def launch():
+        for suffix, required in (
+            ("isaaclab/app/sim_launcher.py", {"add_launcher_args", "launch_simulation"}),
+            ("isaaclab/sim/utils/queries.py", {"path_expr_to_glob"}),
+        ):
+            tree = ast.parse(sources.read(suffix))
+            missing = required - {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+            if missing:
+                raise ValueError(f"missing {sorted(missing)} in {suffix}")
+        sources.cls("isaaclab_physx/physics/physx_manager_cfg.py", "PhysxCfg")
+
     def config():
         cls = sources.cls("isaaclab/sensors/sensor_base_cfg.py", "SensorBaseCfg")
         names = {n.target.id for n in cls.body if isinstance(n, ast.AnnAssign)}
@@ -103,6 +114,7 @@ def check_sources(sources):
     check("SensorBase masks, lazy capture, reset and clone initialization", sensor)
     check("lightweight Imu data and xyzw mount convention", imu)
     check("RigidObject root_view and PhysX sensor view access", views)
+    check("Lab 3.0 launch helpers, PhysxCfg and clone glob conversion", launch)
     check("sensor config and observation manager history", config)
     return results
 

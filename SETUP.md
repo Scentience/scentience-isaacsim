@@ -23,21 +23,14 @@ download. See [SDK integration](docs/SDK_INTEGRATION.md) for live hardware use.
 
 ## Isaac Sim and Isaac Lab
 
-Use the interpreter supplied by your Isaac Sim 6.x / Isaac Lab 3.x
-installation. Install this repository in editable mode in that environment;
-avoid replacing its Torch, Warp, NumPy, CUDA or Kit packages with a second
-environment's versions.
+Use the [pinned Lab 3.0.0 / Sim 6.2.0 setup and validation commands](docs/ISAAC_COMPATIBILITY.md#live-cuboid-check-pending).
+Install Scentience into Lab's Python 3.12 environment. Keep the Torch, Warp,
+NumPy, CUDA and Kit versions selected by Lab. A standalone installation
+does not provide Isaac Sim.
 
-```bash
-python -m pip install -e .
-python scripts/validate_install.py
-```
-
-Launch Kit before importing Isaac-dependent modules. Follow
-[the integration guide](docs/ISAAC_INTEGRATION.md) for scene configuration and
-[compatibility notes](docs/ISAAC_COMPATIBILITY.md) for live checks. The optional
-Kit extension lives in `isaac_extension/scentience.isaac.olfaction`; add
-`isaac_extension` to Extension Manager search paths after installing the core.
+See [the integration guide](docs/ISAAC_INTEGRATION.md) for scene configuration.
+The optional Kit extension lives in `isaac_extension/scentience.isaac.olfaction`.
+Add `isaac_extension` to Extension Manager search paths after installing the core.
 
 ## Verify changes
 

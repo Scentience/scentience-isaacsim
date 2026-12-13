@@ -1,4 +1,4 @@
-"""Check real Sim 6 / Lab 3 class bindings after AppLauncher.
+"""Check real Sim 6 / Lab 3 class bindings after Kit startup.
 
 The former Lab 2.3 Kit-stub harness was retired: it cannot verify Lab 3.
 Usage: ./isaaclab.sh -p /repo/scripts/check_isaaclab_binding.py --headless
