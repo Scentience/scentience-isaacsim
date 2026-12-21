@@ -1,0 +1,49 @@
+Copyright (C) 2026 Scentience, Inc. All Rights Reserved.
+
+IMPORTANT:  This Scentience software is supplied to you by Scentience
+Inc. ("Scentience") in consideration of your agreement to the following
+terms, and your use, installation, modification or redistribution of
+this Scentience software constitutes acceptance of these terms.  If you do
+not agree with these terms, please do not use, install, modify or
+redistribute this Scentience software.
+
+In consideration of your agreement to abide by the following terms, and
+subject to these terms, Scentience grants you a personal, non-exclusive
+license, under Scentience's copyrights in this original Scentience software (the
+"Scentience Software"), to use, reproduce, modify and redistribute the Scentience
+Software, with or without modifications, in source and/or binary forms;
+provided that if you redistribute the Scentience Software in its entirety and
+without modifications, you must retain this notice and the following
+text and disclaimers in all such redistributions of the Scentience Software.
+Neither the name, trademarks, service marks or logos of Scentience Inc. may
+be used to endorse or promote products derived from the Scentience Software
+without specific prior written permission from Scentience.  Except as
+expressly stated in this notice, no other rights or licenses, express or
+implied, are granted by Scentience herein, including but not limited to any
+patent rights that may be infringed by your derivative works or by other
+works in which the Scentience Software may be incorporated.
+
+The Scentience Software is provided by Scentience on an "AS IS" basis.  SCENTIENCE
+MAKES NO WARRANTIES, EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION
+THE IMPLIED WARRANTIES OF NON-INFRINGEMENT, MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE, REGARDING THE SCENTIENCE SOFTWARE OR ITS USE AND
+OPERATION ALONE OR IN COMBINATION WITH YOUR PRODUCTS.
+
+IN NO EVENT SHALL SCENTIENCE BE LIABLE FOR ANY SPECIAL, INDIRECT, INCIDENTAL
+OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) ARISING IN ANY WAY OUT OF THE USE, REPRODUCTION,
+MODIFICATION AND/OR DISTRIBUTION OF THE SCENTIENCE SOFTWARE, HOWEVER CAUSED
+AND WHETHER UNDER THEORY OF CONTRACT, TORT (INCLUDING NEGLIGENCE),
+STRICT LIABILITY OR OTHERWISE, EVEN IF SCENTIENCE HAS BEEN ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------------------
+SOFTWARE DISTRIBUTED WITH THIS PACKAGE:
+
+This software includes a number of subcomponents with separate
+copyright notices and license terms - please see the file ACKNOWLEDGEMENTS.
+
+The sensor model copyright and license terms can be
+found in ./sensors/LICENSE_MODEL file.
+-------------------------------------------------------------------------------
