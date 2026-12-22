@@ -1,23 +1,24 @@
 # Contributing
 
-Changes should make olfactory experiments easier to reproduce and inspect.
-Keep the NumPy core independent of Isaac, Torch, GPU support and training tools.
+A small example in which the old and the proposed calculation give different
+answers is of particular value. Give the two answers and the reason for
+preferring one of them. In the case of a physical coefficient we shall also
+want to know how, and under what conditions, it was obtained.
 
 ## Review expectations
 
-1. Preserve the NumPy reference model and check the implemented Warp subset.
-   Reject unsupported options explicitly instead of silently changing physics.
-2. Explain numerical/scientific changes and validate a relevant property:
-   conservation, response time, source timing, coordinate transform or replay.
-   Do not replace meaningful assertions with implementation snapshots.
-3. Identify evidence and conditions for new physical coefficients. A transferred
-   calibration names its source and remains a transfer assumption.
-4. Keep ground truth separate from actor observations. Privileged critic/reward
-   data and logged labels must be clearly named.
-5. Keep statistical benchmark thresholds stable unless a scientific change
-   justifies revisiting them. A passed gate does not validate arbitrary scenes.
-6. State whether Isaac changes were executed in a live installation and record
-   exact versions in [compatibility notes](docs/ISAAC_COMPATIBILITY.md).
+1. Keep the NumPy reference calculation independent of Isaac, Torch, GPU
+   support and training libraries. Check the corresponding Warp calculation
+   where it exists. Reject unsupported options explicitly.
+2. Test the property at issue, for example conservation of mass, response
+   time, a coordinate transformation or the reproducibility of a trial.
+3. Give the source of each calibration. State the assumptions involved in
+   transferring it from one instrument to another.
+4. Identify the observations available to the robot. Keep separate the
+   quantities used only for scoring, training a critic or labeling a record.
+5. Explain the scientific grounds for any change in a statistical threshold.
+6. For Isaac changes, record the versions and extent of live testing in
+   [the compatibility notes](docs/ISAAC_COMPATIBILITY.md).
 
 ## Local checks
 
@@ -29,12 +30,11 @@ python -m pytest -m slow
 python -m build
 ```
 
-Include a changelog entry, updated configuration/example documentation and only
-the tests needed to guard meaningful behavior. Report new calibration data,
-asset requirements, backend limitations and any observation-schema changes.
+Update the changelog and the affected examples. Identify changes in the
+observations, calibration data, required assets and supported backends.
+See [branches and releases](BRANCHING.md) for the checks before tagging.
 
-Existing repository and sensor license terms apply; see
-[LICENSES_AND_PROVENANCE.md](docs/LICENSES_AND_PROVENANCE.md). Add only
-permissively licensed software dependencies with attribution. Do not vendor
-copyleft simulator implementations or manufacturer firmware/SDKs. Do not change
-license files as part of a technical improvement without explicit authorization.
+Follow the [repository and sensor terms](docs/LICENSES_AND_PROVENANCE.md).
+Add only permissively licensed dependencies with attribution. Do not vendor
+copyleft simulators, manufacturer firmware or proprietary SDKs. Changes to
+license files require explicit authorization.

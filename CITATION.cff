@@ -1,10 +1,28 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it."
-title: "scentience-olfaction: olfactory sensing and chemical plume simulation for Isaac Sim"
+type: software
+message: "If you use this release in your research, please cite the software using the DOI below."
+title: "Scentience Machine Olfaction for Robotics (MORobo) Toolkit"
 authors:
   - family-names: France
-    given-names: Kordel K.
+    given-names: Kordel Kade
   - name: "Scentience, Inc."
-version: 0.1.0
-date-released: 2026-08-15
-repository-code: "https://github.com/scentience/scentience-isaacsim"
+version: "2.5.1"
+date-released: 2026-12-22
+doi: "10.5281/zenodo.25509092"
+repository-code: "https://github.com/Scentience/scentience-isaacsim"
+license-url: "https://github.com/Scentience/scentience-isaacsim/blob/main/docs/LICENSES_AND_PROVENANCE.md"
+abstract: >-
+  The Scentience Machine Olfaction for Robotics (MORobo) toolkit simulates
+  chemical plumes, gas sensor responses, and robots searching for an odor source.
+  Researchers can compare the simulated concentration at a probe with the signal
+  available to a navigation policy. The standalone simulator runs on a CPU with
+  Python and NumPy. Optional integrations mount virtual sensors on robots in
+  NVIDIA Isaac Sim and Isaac Lab. The package includes seeded experiments,
+  navigation baselines, and tools for recording sensor traces and evaluating
+  source localization.
+keywords:
+  - robotic olfaction
+  - chemical plume simulation
+  - gas sensors
+  - NVIDIA Isaac Sim
+  - Isaac Lab

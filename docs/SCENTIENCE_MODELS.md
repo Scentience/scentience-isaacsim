@@ -1,10 +1,16 @@
-# Scentience sensor models: contract and scientific limits
+# The Scentience sensor models
 
-The scalar NumPy and batched torch devices use the same `DeviceConfig`,
-`MoxChannelConfig`, `CO2Config`, and `ECChannelConfig`. Both model the six
-MOX readouts, CO₂, ambient temperature/humidity, and two electrochemical
-currents. Schema compatibility and deterministic numerical agreement are
-software properties; neither establishes accuracy against physical hardware.
+Consider two instruments exposed at this instant to precisely the same
+air. One has just been brought out of a concentrated plume. The other
+has stood for some time in clean air. We should be considerably surprised
+if the two instruments gave identical readings. To specify the present
+concentration, therefore, is to specify only a part of the experiment.
+
+The scalar NumPy device and the batched Torch device use `DeviceConfig`,
+`MoxChannelConfig`, `CO2Config` and `ECChannelConfig`. Both give six metal
+oxide readings, CO₂, temperature, humidity and two electrochemical
+currents. Agreement between the two calculations can be tested directly.
+Agreement with an instrument requires a [separate comparison](RESEARCH_WORKFLOW.md#comparison-with-a-physical-instrument).
 
 ## Device API
 
@@ -25,7 +31,7 @@ batch = build_device(
 )
 ```
 
-The batched signature is:
+The batched device has the following interface.
 
 ```python
 build_device(device_profile, sensor_profile, n_envs, device,
@@ -34,10 +40,10 @@ device.step(conc_ppm, dt, conc_ppm_2=None, env_ids=None)
 device.reset(env_ids=None, randomize=False)
 ```
 
-`species_names` must be a nonempty tuple of unique nonempty names. Columns are
-matched by name, never assumed to be ethanol. A species without a configured
-sensitivity contributes zero to that sensor's target; this means unmodeled
-sensitivity, not demonstrated physical blindness.
+Supply a nonempty tuple of distinct, nonempty `species_names`. The names
+identify the columns. Where no sensitivity has been supplied, the species
+contributes zero to the calculated target. It would be unwarranted to
+infer from this convention that the physical sensor is insensitive to it.
 
 Concentrations are finite nonnegative torch tensors `(K, S)` on the declared
 device and in the configured dtype. `S = len(species_names)`; `K = n_envs` for
@@ -53,7 +59,7 @@ Left concentrations drive left MOX, CO₂, and both EC channels. Optional
 Subset steps and resets change only selected environments, including their
 clocks, held samples, delay history, drift and random generators.
 
-NumPy retains its dictionary API:
+The NumPy device returns a dictionary in channel order.
 
 ```python
 scalar.step(conc_ppm, dt, state=None, conc_ppm_2=None)  # dict in CHANNELS order
@@ -207,14 +213,13 @@ ideal potential-step helper with a legacy 1 µs time floor; the ordinary EC
 step response is not a Cottrell transient. Electrode kinetics, double-layer
 charging and front-end saturation require additional models.
 
-PID remains a standalone model, not an extra channel in the 11-channel
-Scentience device. Its empirical correction-factor table is retained from
-[RAE TN-106, revised August 2010](https://clu-in.org/download/contaminantfocus/dnapl/Detection_and_Site_Characterization/TN-106_Correction_Factors.pdf).
-For ethanol at 10.6 eV, CF is 3.1; 10.47 is its ionization energy, not the
-missing 11.7 eV CF. An absent table entry is uncalibrated in this model,
-not proof that the species is physically invisible. Published weak responses
-are preserved instead of applying an idealized lamp-energy cutoff to the
-empirical table.
+The photoionization detector (PID) is a separate instrument. Its response
+depends on correction factors and humidity quenching. The table is taken
+from [RAE TN-106, revised August 2010](https://clu-in.org/download/contaminantfocus/dnapl/Detection_and_Site_Characterization/TN-106_Correction_Factors.pdf).
+For ethanol and a 10.6 eV lamp the factor is 3.1. The figure 10.47 in the
+table gives the ionization energy in eV. The 11.7 eV correction factor is
+unspecified. Missing entries remain uncalibrated, and the model retains
+the weak responses reported in the table.
 
 ## Reproducibility, precision and verification
 

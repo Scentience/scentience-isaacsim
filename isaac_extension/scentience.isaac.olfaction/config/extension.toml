@@ -1,5 +1,5 @@
 [package]
-version = "0.1.0"
+version = "2.5.1"
 category = "simulation"
 title = "Scentience Olfaction"
 description = "Chemical plume transport and virtual Scentience olfactory sensors for Isaac Sim."
@@ -12,15 +12,7 @@ icon = "data/icon.png"
 writeTarget.kit = true
 
 [dependencies]
-"isaacsim.core.api" = {}
 "omni.warp.core" = {}
 
 [[python.module]]
-name = "scentience.isaac.olfaction"
-
-[[python.module]]
-name = "scentience.isaac.olfaction.tests"
-public = false
-
-[[test]]
-name = "startup"
+name = "scentience_isaac.olfaction"

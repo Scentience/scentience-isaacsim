@@ -50,6 +50,8 @@ def read_imu(sensor, *, timestamp=None, rotation_target_from_imu=None,
         timestamp = getattr(sensor, "_timestamp_last_update", None)
         if timestamp is None:
             raise ValueError("provide capture timestamp; sensor has no Lab 3 capture clock")
+        # Lab 3.1 stamps a row with no sample since initialization/reset as -1; Lab 3.0 as 0.
+        timestamp = as_torch(timestamp).clamp(min=0)
     stamp = as_torch(timestamp).to(device=omega.device).clone()
     if stamp.shape != omega.shape[:1] or not bool(torch.isfinite(stamp).all()):
         raise ValueError("timestamp must be finite with shape (N,)")

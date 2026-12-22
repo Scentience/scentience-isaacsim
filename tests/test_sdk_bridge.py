@@ -120,6 +120,7 @@ def test_real_sdk_sampling_with_fake_gatt_transport(multi):
     selected = frames if multi else frames[:1]
     device._clients = {f['UID']: Gatt(f) for f in selected}
     device._char_uuid, device._multi, device._log = 'test-characteristic', multi, []
+    device._split_chars = False  # read by SDK 2.4
     device._submit = asyncio.run
     np.testing.assert_array_equal(sample_numpy(device), readings_to_numpy(selected))
     assert device.log == selected

@@ -1,31 +1,37 @@
-# Isaac Sim 6 / Isaac Lab 3 integration
+# MORobo in Isaac Sim 6 and Isaac Lab 3
 
-The maintainer verified the previous integration on Sim 6 / Lab 3 in September
-2026. **This refactor still requires live Isaac validation.** Its verification
-consists of CPU contract tests and official tagged-source inspection. See
-[compatibility and evidence](ISAAC_COMPATIBILITY.md) for the live test matrix.
+A robot turns about its vertical axis without translating. Has the probe
+moved? If it is mounted a little ahead of the axis, it has described an arc.
+Two probes on the same rigid body may in this way pass through quite
+different parts of a plume. We must therefore specify the position of each
+probe on its link and the instant at which we take the observation.
 
 ## Upstream contract and scope
 
-The integration follows the [current upstream project generator](https://isaac-sim.github.io/IsaacLab/v3.0.0-beta2/source/overview/own-project/template.html),
-launched with `./isaaclab.sh --new`. The old
-[IsaacLabExtensionTemplate](https://github.com/isaac-sim/IsaacLabExtensionTemplate)
-was archived in September 2025. It is not the current template.
-
-Source inspection used official `v3.0.0-beta2`. Later Lab 3 revisions can change
-backend APIs, so run the contract check against the exact installed revision.
-The [Lab 3 migration guide](https://isaac-sim.github.io/IsaacLab/develop/source/migration/migrating_to_isaaclab_3-0.html)
-explains the backend split. This olfactory sensor currently supports **PhysX**,
-with torch observations; it does not claim Newton or OvPhysX support.
+The adapter supports the [Isaac Lab 3.1.0 release](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.1.0)
+with Isaac Sim 6.3.0 and the [Isaac Lab 3.0.0 release](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.0.0)
+with Isaac Sim 6.2.0, both on **Isaac Sim PhysX**. Its observations use Torch.
+Newton and OvPhysX are unsupported. Check the exact revision using the
+[compatibility record](ISAAC_COMPATIBILITY.md) before changing backends or versions.
 
 - `SensorBase._initialize_impl()` establishes clone count and Warp timestamps.
   The subclass calls it before allocating views or per-environment models.
-- Physics views are acquired at PHYSICS_READY through
-  `isaaclab_physx.physics.PhysxManager`. A rigid object exposes `root_view`;
-  `root_physx_view` is a deprecated compatibility alias and is not used here.
+- Physics views are acquired at PHYSICS_READY from
+  `SimulationContext.physics_sim_view`. Only Isaac Sim PhysX provides a tensor
+  simulation view there. Any other backend raises `OlfactorySensor currently
+  supports Isaac Lab PhysX only`. As in the standard Imu, `path_expr_to_glob`
+  converts clone path expressions such as `env_[^/]+` to `env_*` for the PhysX
+  view.
+- Each pose read first calls the physics manager's `update_kinematics()`, as
+  Lab 3.1's own sensors do, so the pose is current right after an articulation
+  state write. The manager is `SimulationContext.backend_manager` in Lab 3.1
+  and `physics_manager` in Lab 3.0.
 - `_update_buffers_impl(env_mask)` receives a Warp boolean mask. Masks take
   priority over indices in `reset(env_ids=None, env_mask=None)`. Empty selections
   do nothing; unselected device/plume state and measurements are preserved.
+- Lab 3.0 marks every row outdated after initialization and reset. Lab 3.1 keeps
+  those rows current, so the adapter invalidates them itself and the next read
+  refreshes the pose.
 - Standard Lab 3 sensor arrays may be `ProxyArray` objects with `.torch` views.
   The boundary helpers also accept actual torch tensors and Warp arrays.
 - **All olfactory/Imu mount rotations and returned olfactory poses use xyzw.**
@@ -33,14 +39,18 @@ with torch observations; it does not claim Newton or OvPhysX support.
   rolling must be changed. Do not pass the standalone world's explicitly named
   `orientation_wxyz` argument into an Isaac offset without reordering it.
 
-The corresponding official sources are
-[SensorBase](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab/isaaclab/sensors/sensor_base.py),
-[PhysX Imu](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab_physx/isaaclab_physx/sensors/imu/imu.py),
-and [RigidObject](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab_physx/isaaclab_physx/assets/rigid_object/rigid_object.py).
+The corresponding official sources in Lab 3.1.0 are
+[SensorBase](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab/isaaclab/sensors/sensor_base.py),
+[PhysX Imu](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab_isaacsim/isaaclab_isaacsim/sensors/imu/imu.py),
+and [RigidObject](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab_isaacsim/isaaclab_isaacsim/assets/rigid_object/rigid_object.py).
+In Lab 3.0.0 the last two are under
+[`source/isaaclab_physx`](https://github.com/isaac-sim/IsaacLab/tree/v3.0.0/source/isaaclab_physx/isaaclab_physx).
 
 ## Attach to a robot
 
-Launch `AppLauncher` before importing sensors, assets, scenes or PhysX APIs.
+Use `launch_simulation` with an explicit `PhysxCfg()` as in
+[the smoke script](../scripts/verify_in_isaac.py). Create the simulation
+context and scene inside the launch block so Kit is running first.
 Place these entries in your existing `InteractiveSceneCfg` alongside the robot:
 
 ```python
@@ -66,10 +76,11 @@ imu = ImuCfg(
 )
 ```
 
-Here the 4 cm stereo separation is an **example**, not a calibrated board
-measurement. Probes default to coincident positions. Positions are in meters;
-probe coordinates are relative to the mounted sensor frame. Both the ancestor
-link pose and configured offset rotation affect the probes in full 3D.
+We have chosen a separation of 4 cm for this experiment. The default puts
+both probes at the same point. Their positions are given in meters in the
+mounted sensor frame. The link pose and offset rotation together determine
+the position of each probe in space. To investigate the effect of a wake
+or of rotor wash we must also supply the corresponding airflow field.
 
 A fixed child prim is resolved to its nearest rigid ancestor using Lab's clone
 plan helper. The fixed child transform, configured offset, and parent world
@@ -77,21 +88,27 @@ pose are composed. The view must contain exactly one body per environment.
 The child must be fixed relative to that body, with identical mount geometry
 across clones; an independently animated child requires a different binding.
 
-After constructing the scene, before its first measurement:
+Each plume lives in its own environment-local domain. Its source/background and
+sampling coordinates are not global stage coordinates, so the sensor needs each
+environment's origin. A manager-based or direct environment registers its scene
+before physics starts, and a sensor in that scene shares `scene.env_origins`,
+including origins a terrain curriculum moves later. A script that builds a bare
+`InteractiveScene` binds them itself, after constructing the scene and before
+its first measurement:
 
 ```python
 scene["nose"].set_env_origins(scene.env_origins)
 ```
 
-Each plume lives in its own environment-local domain. Its source/background and
-sampling coordinates are not global stage coordinates. The origin mapping is a
-translation; differently rotated/scaled clone frames are unsupported. A single
-environment defaults to world origin, but should also bind its scene origin if
-translated. Batched sampling without origins raises an error.
+An explicit call takes precedence and copies the values, so those origins no
+longer follow the scene. The origin mapping is a translation; differently
+rotated/scaled clone frames are unsupported. A single environment without a
+registered scene defaults to world origin. Batched sampling without origins
+raises an error.
 
 ## Clocks, lazy sampling and reset
 
-The normal physics loop is sufficient:
+One step of the physics loop suffices to advance the plume.
 
 ```python
 scene.write_data_to_sim()
@@ -100,25 +117,26 @@ scene.update(sim.get_physics_dt())
 reading = scene["nose"].data
 ```
 
-`OlfactorySensor.update(dt)` advances transport once per physics update. Do not
-call the removed `_step_plume()` or add a plume step in `_pre_physics_step`.
-In normal DirectRLEnv and manager environments, scene updates already occur
-inside the physics loop; adding a second update would double elapsed time.
+The scene calls `OlfactorySensor.update(dt)` once per physics step in both
+direct and manager-based environments. A second call in
+`_pre_physics_step` would give the plume twice the elapsed time.
 
-SensorBase controls capture cadence. `data` calls `_update_outdated_buffers()`;
-repeated reads at one timestamp cannot advance the device or draw fresh noise.
-Actual device dt is current timestamp minus last capture timestamp, **not** the
-configured period. A 50 ms sensor on a 30 ms step can therefore capture at
-60 ms. If a lazy consumer skips reads, its next measurement integrates the
-current input held over that entire elapsed interval. This aliases unobserved
-whiffs and approximates the entire exposure history by its final concentration.
-**For physical device dynamics, use `update_period=0.0` and construct the scene
-with `lazy_sensor_update=False`.** Then integrate exposure at physics ticks and
-let the device's internal sampling cadence hold its published values. Do not
-set Lab update_period to five seconds to imitate a CO2 instrument: that skips
-exposure history even though the manufacturer model already has a sample clock.
-A nonzero Lab period is an explicit speed/accuracy approximation. Setting only
-`lazy_sensor_update=False` cannot recover input between nonzero-period captures.
+Suppose we require an observation every 50 ms and advance the scene in
+steps of 30 ms. The first opportunity to observe after 50 ms occurs at
+60 ms. The instrument must consequently be allowed 60 ms to respond.
+`SensorBase` schedules the captures. A read of `data` calls
+`_update_outdated_buffers()`. Repeated reads at the same instant leave
+the instrument and its noise unchanged.
+
+There is a more serious difficulty if we omit observations. The next
+capture applies the final concentration to the entire interval since the
+previous capture. A whiff which began and ended in the meantime is lost.
+
+**For the response to a varying exposure, use `update_period=0.0` and
+`lazy_sensor_update=False`.** The instrument then integrates the exposure
+at each physics step. Its internal clock can still report a CO₂ reading
+once in five seconds. A five-second Lab period would instead discard the
+intervening exposure, even with lazy updates disabled.
 
 At time zero, pose is available but channel buffers are zero and `valid=False`.
 An initial/reset read does not draw noise or advance device time. A positive
@@ -216,7 +234,7 @@ sensor extension. Lab 3 Imu exposes `ang_vel_b` (rad/s) and `lin_acc_b` (proper
 acceleration, m/s²) in the **IMU frame**. Proper acceleration is zero in freefall
 and +g upward at rest. Pose, linear velocity and projected gravity are not Imu
 measurements. Use a separate Pva/estimator only where that information is justified.
-See [official Imu data contract](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab/isaaclab/sensors/imu/base_imu_data.py).
+See [official Imu data contract](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab/isaaclab/sensors/imu/base_imu_data.py).
 
 ```python
 from scentience_isaaclab.imu import read_imu
@@ -232,19 +250,17 @@ is fabricated from the lightweight Imu. Rotating output axes requires
 `rotation_target_from_imu` and a target frame name; it does not relocate the
 measurement origin or apply lever-arm compensation.
 
-ImuData has no public capture timestamp in the inspected release. `read_imu`
+ImuData has no public capture timestamp in either release. `read_imu`
 reads SensorBase's `_timestamp_last_update` after forcing its lazy data access,
-or accepts an explicitly supplied capture timestamp. Missing clocks fail;
-wall-clock time is never substituted. Its `valid` flag means positive capture
-time, not a claim that a reset derivative transient has settled.
+or accepts an explicitly supplied capture timestamp. Lab 3.1 stamps a row that
+has not sampled since initialization or reset as -1; `read_imu` reports it as
+time zero and invalid. Missing clocks fail; wall-clock time is never substituted.
+Its `valid` flag means positive capture time, not a claim that a reset derivative
+transient has settled.
 
-**Beta2 IMU cadence:** its PhysX implementation differentiates velocity using
-its last `update(dt)` interval. Use `ImuCfg(update_period=0.0)` and either read
-Imu every physics step or set `lazy_sensor_update=False`. Sparse lazy reads
-with that implementation can distort acceleration. Initial velocity changes
-and resets can still produce derivative transients; discard warmup samples for
-quantitative checks. Newer Lab 3 implementations may use solver acceleration;
-check the installed source before changing cadence assumptions.
+The PhysX Imu reads solver acceleration. The smoke uses
+`ImuCfg(update_period=0.0)` and reads the Imu every physics step. Keep
+the per-step cadence when comparing IMU and nose capture times.
 
 MDP terms include `gas_channels` (optional named subset), `gas_sample_age`,
 `gas_sample_valid`, `imu_specific_force`, `imu_angular_velocity`, and IMU
@@ -265,9 +281,11 @@ For a Lab scene, the supplied `ImuCfg`/`read_imu` path is recommended. In a bare
 Sim application the documented native runtime is
 [`isaacsim.sensors.experimental.physics.IMUSensor`](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/py/source/extensions/isaacsim.sensors.experimental.physics/docs/index.html).
 Its `get_data(read_gravity=...)` schema and the following caveat were checked
-against [tagged Sim v6.0.0 source](https://github.com/isaac-sim/IsaacSim/blob/v6.0.0/source/extensions/isaacsim.sensors.experimental.physics/python/impl/imu_sensor.py):
-the dictionary has no validity field and retains its previous contents if the
-raw reading is invalid. Do not infer freshness/validity from finite numbers.
+against [tagged Sim v6.0.0 source](https://github.com/isaac-sim/IsaacSim/blob/v6.0.0/source/extensions/isaacsim.sensors.experimental.physics/python/impl/imu_sensor.py)
+and in the installed Sim 6.2.0 and 6.3.0 extensions, which mark `read_gravity` as
+deprecated but still honor it: the dictionary has no validity field and retains
+its previous contents if the raw reading is invalid. Do not infer
+freshness/validity from finite numbers.
 
 `read_sim_imu_frame` is a pure converter; it imports no Isaac Sim API and does
 not call deprecated `get_current_frame`. It requires the caller's exact
@@ -345,5 +363,6 @@ or repeated samples, and time-align chemical/wind measurements with the IMU.
 Nonplanar locomotion needs attitude/frame and lever-arm handling beyond this 2D
 estimator. A native orientation or simulator wind field supplies privileged
 information unless a corresponding real estimator/anemometer exists. The native
-adapter and OIO wiring are CPU-tested/documented paths, not a live native-sensor
-or OIO accuracy claim.
+converter ran live on Sim 6.2.0 and 6.3.0 with a falling and a held body (see the
+[compatibility record](ISAAC_COMPATIBILITY.md)). The OIO wiring is a
+documented path, not an OIO accuracy claim.
