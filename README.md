@@ -13,12 +13,13 @@ Chemical transport, instrument response, and navigation tools for robotic
 olfaction. Build scent-based tasks for robotics with Scentience sensors, 
 and popular third party sensors such as Sensirion, Sensortech SGX, PalmSens,
 Si-Ware, Hamamatsu, and more.
-To make this repository as accessible as possible, it contains a NumPy core 
-that runs on a laptop; optional Torch and Warp backends support
-conventional Isaac Sim and Isaac Lab workflows.
+Use MORobo to support conventional Isaac Sim & Isaac Lab workflows on top of
+the Nvidia ecosystem,
+or run everything on a laptop with a convenient CPU-only option.
 
-Developed by Kordel France and Scentience, Inc. The Scentience models build on
-the research listed in [CITATION.cff](CITATION.cff).
+Developed by Kordel Kade France and [Scentience, Inc.](https://scentience.ai)
+
+[Cite MORobo](#citation) · [Related research](#built-on-the-shoulders-of-giants)
 
 
 ## Run on Isaac Lab
@@ -31,7 +32,7 @@ and an inertial measurement unit to a link of your desired robot. The adapter us
 
 Build your simulations on top of either **Isaac Lab 3.1.0 with Isaac Sim 6.3.0**
 or on **Isaac Lab 3.0.0 with Isaac Sim 6.2.0**.
-Import your own robot or leverage Isaac Sim native robot platforms such as the cuboid, 
+Import your own robot or leverage Isaac Sim native robot platforms such as the cuboid,
 Go2, H1, Crazyflie and more. Base reinforcement learning and odometry
 algorithms are built in.
 
@@ -48,11 +49,13 @@ both releases.
 
 
 ## Run on CPU
-![A robot searches among obstacles. Three synchronized maps show the simulated gas plume, inferred wind and concentration, and estimated source probability.](media/robot_navigation.gif)
-*CPU-based animations.
-Visualizations, wind models, and belief models based on the work from [Jin, et al.](https://arxiv.org/abs/2611.25067).*
 
-For the first experiment **Python 3.10+ and NumPy** suffice. 
+![A robot searches among obstacles. Three synchronized maps show the simulated gas plume, inferred wind and concentration, and estimated source probability.](media/robot_navigation.gif)
+
+*CPU simulation of a search for a gas source. The visualization, wind model,
+and source probability map draw on [Jin et al. (2026)](https://arxiv.org/abs/2611.25067).*
+
+For the first experiment **Python 3.10+ and NumPy** suffice.
 NumPy is the only required dependency.
 It requires neither a GPU nor an installation of Isaac Sim. On macOS or Linux, begin
 in the repository root. See [setup](SETUP.md) for Windows.
@@ -92,7 +95,7 @@ exposure of the instrument.
 
 We may now let the sensor probe move. The following experiment compares two
 [cast-and-surge strategies](examples/04_gym_baseline.py) on the same five
-seeds. The simulator can measure the distance to the source at every step, 
+seeds. The simulator can measure the distance to the source at every step,
 but the robot must decide how to proceed from its observations.
 
 ```bash
@@ -216,9 +219,14 @@ ____
 
 ## Citation
 
-Kordel K. France and Scentience, Inc. (2026).
-*Scentience Machine Olfaction for Robotics (MORobo) Toolkit* (version 2.5.1). Zenodo.
-[10.5281/zenodo.25509092](https://doi.org/10.5281/zenodo.25509092) · [CITATION.cff](CITATION.cff)
+If you use MORobo, please cite the version used in your experiment.
+For the methods you use, please also cite the [original studies](#built-on-the-shoulders-of-giants).
+
+Kordel Kade France and Scentience, Inc. (2026).
+*Scentience Machine Olfaction for Robotics (MORobo) Toolkit* (version 2.5.1) [Computer software].
+Zenodo. [https://doi.org/10.5281/zenodo.25509092](https://doi.org/10.5281/zenodo.25509092)
+
+[Machine-readable citation](CITATION.cff) · [Additional method citations](NOTICE)
 
 
 ## License and contributions

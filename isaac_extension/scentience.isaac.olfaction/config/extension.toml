@@ -1,5 +1,5 @@
 [package]
-version = "0.1.0"
+version = "2.5.1"
 category = "simulation"
 title = "Scentience Olfaction"
 description = "Chemical plume transport and virtual Scentience olfactory sensors for Isaac Sim."

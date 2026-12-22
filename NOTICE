@@ -1,23 +1,41 @@
-scentience-olfaction
+Scentience Machine Olfaction for Robotics (MORobo) Toolkit
+Python distribution: scentience-olfaction
 Copyright 2026 Scentience, Inc.
 
 This product includes software developed by Scentience, Inc.
-https://github.com/scentience/scentience-isaacsim
+https://github.com/Scentience/scentience-isaacsim
 
-Licensed under the Apache License, Version 2.0. See LICENSE.
+------------------------------------------------------------------------------
+LICENSES AND ATTRIBUTION
+
+LICENSE contains the terms for the Scentience software. ACKNOWLEDGEMENTS
+identifies components with separate copyright notices and license terms.
+
+Scentience Sensor Research Model is licensed under the Scentience Sensor Research Model License Agreement.
+
+The agreement in scentience_olfaction/sensors/LICENSE_MODEL limits the
+model and its derivatives to non-commercial scientific research and
+academic development as defined there. Redistribution requires a copy
+of the agreement and the attribution above. Identify derivatives and
+disclose the changes made to the model.
+
+The applicable licenses govern permissions, restrictions, warranties
+and limitations of liability. This notice does not change those terms.
 
 ------------------------------------------------------------------------------
 CITATION REQUEST
 
-If you use this software in work you publish, please cite it:
+If you use this release in published work, please cite it.
 
-  France, Kordel K. and Scentience, Inc. (2026).
+  Kordel Kade France and Scentience, Inc. (2026).
   Scentience Machine Olfaction for Robotics (MORobo) Toolkit.
-  Version 2.5.1. Zenodo. https://doi.org/10.5281/zenodo.25509092
+  Version 2.5.1. Zenodo.
+  https://doi.org/10.5281/zenodo.25509092
 
-Machine-readable metadata is in CITATION.cff.
+The source distribution includes the machine-readable citation in
+CITATION.cff. The DOI identifies this version of the software.
 
-Please also cite the underlying science, not only this package:
+Please also cite the studies relevant to your experiment.
   - Farrell et al. (2002), Environmental Fluid Mechanics 2:143-169
     -- the filament plume transport model.
   - Dennler et al. (2024), Science Advances 10:eadp1764
@@ -28,29 +46,28 @@ Please also cite the underlying science, not only this package:
 ------------------------------------------------------------------------------
 RESEARCH SOFTWARE -- NO WARRANTY
 
-This is research software. Its output is a hypothesis, not a measurement.
+The sensor models include coefficients digitized from published graphs,
+estimated by analogy or assumed for simulation. Comparison with a physical
+instrument requires independent calibration. The plume tests examine
+statistical properties of simulated flow.
 
-Sensor coefficients are digitized from published graphs or synthesized by
-analogy, NOT measured on Scentience hardware. The plume model is validated
-against published turbulence statistics, not against a wind tunnel. The
-Isaac Sim / Isaac Lab integration is unvalidated.
+The Isaac Sim and Isaac Lab tests include sensor mounting and resets
+with the robot roots held fixed. Their scope and results are recorded in
+docs/ISAAC_COMPATIBILITY.md.
 
 Nothing here is calibrated, qualified, or certified for safety, medical,
 environmental-compliance, or life-critical use. Do not use simulator output
 to decide whether a real atmosphere is safe to breathe.
 
-The software is provided "AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY
-KIND, express or implied (Apache-2.0 section 7). Scentience, Inc. accepts no
-liability for errors in this software or for any decision made on the basis
-of its output (Apache-2.0 section 8).
+Scentience provides its software, the sensor research model and the
+model's outputs "AS IS" under the terms of the respective licenses.
 
 ------------------------------------------------------------------------------
 THIRD-PARTY
 
-GADEN (Monroy et al., Sensors 2017) is LGPL-3.0 and is NOT used in this
-codebase. The filament model here is an independent implementation from
-Farrell et al.'s published equations; GADEN served only as a behavioural
-cross-check. See docs/LICENSES_AND_PROVENANCE.md.
+MORobo implements the filament equations of Farrell et al. independently.
+GADEN (Monroy et al., Sensors 2017, LGPL-3.0) served as a behavioral
+cross-check. No GADEN source is included. See docs/LICENSES_AND_PROVENANCE.md.
 
 Isaac Sim and Isaac Lab are NVIDIA products, neither vendored nor
 redistributed here.

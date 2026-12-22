@@ -1,6 +1,6 @@
 # Extension changes
 
-## Unreleased
+## 2.5.1 (unreleased)
 
 - Dropped the `isaacsim.core.api` dependency, which Isaac Lab's apps cannot resolve.
 - Tests are no longer imported at startup; Kit's default test configuration finds and runs them.

@@ -23,11 +23,15 @@ installation, and with what result.
 
 ## Software DOI
 
-MORobo 2.5.1 has a reserved DOI, `10.5281/zenodo.25509092`. Use the existing
-Zenodo draft for this release. After publishing the GitHub tag, attach its
-source ZIP, check the date, version, authors and [terms](docs/LICENSES_AND_PROVENANCE.md),
-then publish the draft and verify the DOI. Enabling automatic archiving for
-the same release would risk a second record.
+The [existing Zenodo draft for MORobo 2.5.1](https://zenodo.org/uploads/25509092)
+is for maintainers with access to the deposit. Use the reserved
+[version DOI](https://doi.org/10.5281/zenodo.25509092) in public citations.
+
+Attach the source ZIP for the final `v2.5.1` tag to this draft. Check the
+title, authors, version and release date against [CITATION.cff](CITATION.cff)
+and the rights statement against the [repository terms](docs/LICENSES_AND_PROVENANCE.md).
+Publish the draft and verify that the DOI resolves to the release. Enabling
+automatic archiving for the same tag risks creating a second record.
 
 For subsequent releases use **New version** on the Zenodo record. Reserve
 the version DOI before tagging and include it in the README and citation.
