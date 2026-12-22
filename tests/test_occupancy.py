@@ -287,3 +287,47 @@ def test_fast_plume_cannot_cross_wall_or_be_culled_behind_it():
     budget = p.diagnostics()
     assert not budget["outlet_mol"].any() and not budget["domain_mol"].any()
     np.testing.assert_allclose(budget["retained_mol"], budget["released_mol"])
+
+
+@pytest.mark.parametrize("origin,cs", [((0, 0, 0), 1.), ((-0.3, -0.3, -0.1), .1),
+                                     ((1e3, -1e3, 5.0), .05)])
+def test_concave_corner_never_returns_a_solid_position(origin, cs):
+    """A filament pressed into a concave corner creeps along both walls. The
+    tangential creep used to round onto the next face, so the returned position
+    lay in the solid cell and the next step raised 'movement cannot start inside
+    an obstacle cell' (reported from house-sized grids with a draft)."""
+    g = _grid(shape=(8, 8, 4), origin=origin, cell_size=cs)
+    g.grid[5:, :, :] = OBSTACLE
+    g.grid[:, 5:, :] = OBSTACLE
+    corner = g.origin[:2] + 5 * cs
+    rng = np.random.default_rng(0)
+    # start at the last representable free point before both faces, the state
+    # a few slides into the corner reach, then keep pushing along other bearings
+    pos = np.array([[corner[0], corner[1], g.origin[2] + 1.5 * cs]])
+    for axis in (0, 1):
+        while g.world_to_cell(pos)[0, axis] >= 5:
+            pos[0, axis] = np.nextafter(pos[0, axis], -np.inf)
+    assert g.state_at(pos)[0] == FREE
+    for _ in range(400):
+        push = np.array([[rng.uniform(1e-4, 3e-2), rng.uniform(1e-4, 3e-2),
+                          rng.uniform(-1e-3, 1e-3)]]) * cs
+        pos, outlet = g.collide_and_slide(pos, pos + push)
+        assert g.state_at(pos)[0] == FREE and not outlet[0]
+        assert np.all(pos[0, :2] < corner)
+
+
+def test_plume_blown_into_a_corner_runs_without_solid_starts():
+    """The reported failure end to end: a draft carries filaments into the walls
+    of a closed room; every step must start from free cells."""
+    from scentience_olfaction.plume.filament import FilamentPlume, FilamentPlumeConfig
+    grid = np.ones((30, 30, 12), np.uint8)
+    grid[1:-1, 1:-1, 1:-1] = FREE
+    g = OccupancyGrid(np.array([-0.3, -0.3, -0.1]), 0.1, grid)
+    p = FilamentPlume(FilamentPlumeConfig(
+        source_pos=(1.0, 1.0, 0.5), wind_mean=(0.12, 0.07, 0.0), max_filaments=1500,
+        domain_min=(-0.3, -0.3, -0.1), domain_max=(2.7, 2.7, 1.1)), seed=3, occupancy=g)
+    for _ in range(60):
+        p.step(1.0)
+        assert np.all(g.state_at(p.pos[p.alive]) == FREE)
+    budget = p.diagnostics()
+    assert not budget["outlet_mol"].any() and not budget["domain_mol"].any()

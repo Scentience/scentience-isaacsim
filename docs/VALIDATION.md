@@ -1,7 +1,16 @@
-# Validation record
+# What the tests establish
 
-Local validation of the September 9, 2026 changes used macOS arm64 and Python
-3.11.6. No Isaac runtime or CUDA device was available on this host.
+Agreement between two calculations gives us some evidence that we have
+carried out our prescription correctly. If, however, we have used the same
+erroneous coefficient in both, the agreement may be perfect. To detect
+the error we must appeal to an
+[independent observation](RESEARCH_WORKFLOW.md#comparison-with-a-physical-instrument).
+
+## September 9, 2026 · Standalone tests
+
+These checks used macOS arm64 and Python 3.11.6. The host had neither
+Isaac nor a CUDA device. The [December experiments](ISAAC_COMPATIBILITY.md)
+include the separate tests of the mounted instruments.
 
 | Check | Observed result |
 |---|---|
@@ -17,16 +26,17 @@ Local validation of the September 9, 2026 changes used macOS arm64 and Python
 | Visual outputs | Plume/response figures inspected; Gym RGB rendering returned an image |
 | Existing legal files | `LICENSE`, `LICENSE_MODEL`, `NOTICE` and `ACKNOWLEDGEMENTS` unchanged byte-for-byte |
 
-The three Gymnasium checker warnings concern the physical-unit action space and
-unbounded observation bounds. The SB3 training command normalizes actions and
-observations. The short training runs establish executable learning/update and
-save/reload paths; they do not measure policy quality.
+Gymnasium issued three warnings concerning the action space in physical
+units and the unbounded observations. The SB3 trainer normalizes both.
+The short runs suffice to exercise a policy update and the saving and
+reloading of a model. To judge the resulting policy we should have to
+give it a separate set of trials.
 
-Dependency versions used: NumPy 2.4.6, Torch 2.12.0, Warp 1.17.0, Gymnasium
-1.3.0, Stable-Baselines3 2.9.0, Matplotlib 3.11.1, pytest 9.0.3 and Ruff 0.15.13.
-These are an observed environment, not new minimum requirements or a lockfile.
-The CI configuration also targets Python 3.10 and 3.12; those jobs have not been
-run locally as part of this record.
+The versions used were NumPy 2.4.6, Torch 2.12.0, Warp 1.17.0, Gymnasium
+1.3.0, Stable-Baselines3 2.9.0, Matplotlib 3.11.1, pytest 9.0.3 and Ruff
+0.15.13. For the minimum requirements see [setup](../SETUP.md).
+CI also targets Python 3.10 and 3.12. The measurements above concern
+Python 3.11.6 alone.
 
 ### Scentience SDK integration follow-up
 
@@ -47,20 +57,15 @@ python -m pytest -q -m "not isaac"
 python -m build
 ```
 
-Use the commands in [the research workflow](RESEARCH_WORKFLOW.md) and
-[training guide](TRAINING.md) to reproduce plotting, benchmarking and learning
-smokes in new output directories. Test counts may change as the suite evolves.
+Repeat the [plot and benchmark](RESEARCH_WORKFLOW.md) and the
+[training run](TRAINING.md) in fresh directories. Test counts refer
+to the suite on the dates indicated.
 
 ## Outstanding validation
 
-[Isaac compatibility](ISAAC_COMPATIBILITY.md) records the source checks and
-ready-to-run live checks for cuboid, Go2, H1 and Crazyflie mounts with an IMU.
-The revised integration still needs those checks on an Isaac Sim 6.x / Isaac
-Lab 3.x host. CUDA transport/device parity and throughput also need a GPU run.
-The Torch model currently prioritizes independent sensor state and fidelity;
-no fused-kernel throughput claim is made.
-
-Hardware calibration, controlled plume measurements, held-out navigation
-evaluation and olfactory inertial odometry accuracy remain experimental work.
-Manufacturer specifications and published scientific models guide the
-simulation; passing software tests does not establish those empirical claims.
+The [December 21 trials](ISAAC_COMPATIBILITY.md) on Lab 3.1.0 and 3.0.0
+held the root of each robot fixed. They leave locomotion, flight, policy
+quality and live GPU throughput to be measured. The remaining empirical
+comparisons concern controlled plume measurements, calibration on physical
+instruments, navigation in held-out conditions and the drift of olfactory
+inertial odometry.

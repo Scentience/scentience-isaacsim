@@ -1,0 +1,30 @@
+Subject: [DRAFT ONLY] Add Scentience Olfaction to Community Projects
+Base: isaac-sim/IsaacLab main fb8f365dae881a2bbc3c8e147f983f169f395385
+
+Live headless validation ran on Isaac Sim 6.3.0 / Isaac Lab 3.1.0 and 6.2.0 / 3.0.0 (December 21, 2026).
+
+diff --git a/README.md b/README.md
+index ffcf40a754ce..18dcd2d349ac 100644
+--- a/README.md
++++ b/README.md
+@@ -92,6 +92,7 @@
+ * [basic-locomotion-isaaclab](https://github.com/iit-DLSLab/basic-locomotion-isaaclab): Quadruped locomotion with sim-to-sim and sim-to-real transfer.
+ * [IsaacSwim](https://github.com/danyichen/IsaacSwim): Underwater robotics: hydrodynamics, buoyancy, currents, thrusters and marine sensors for any articulation.
+ * [robot_lab](https://github.com/fan-ziqi/robot_lab): Locomotion tasks for quadrupeds, wheeled-legged robots, and humanoids.
++* [Scentience Olfaction](https://github.com/Scentience/scentience-isaacsim): simulated chemical transport and virtual sensor responses for robotics, with an Isaac Lab adapter and a standalone Python workflow.
+
+ See [Community Projects](docs/source/isaaclab/community_projects.rst)
+ for how to add your project. Follow each project's documentation for its supported versions and setup.
+diff --git a/docs/source/isaaclab/community_projects.rst b/docs/source/isaaclab/community_projects.rst
+index 17d72b0fa3c5..50aac87f1b33 100644
+--- a/docs/source/isaaclab/community_projects.rst
++++ b/docs/source/isaaclab/community_projects.rst
+@@ -12,6 +12,8 @@
+   Underwater robotics: hydrodynamics, buoyancy, currents, thrusters and marine sensors for any articulation.
+ * `robot_lab <https://github.com/fan-ziqi/robot_lab>`_:
+   Locomotion tasks for quadrupeds, wheeled-legged robots, and humanoids.
++* `Scentience Olfaction <https://github.com/Scentience/scentience-isaacsim>`_:
++  simulated chemical transport and virtual sensor responses for robotics, with an Isaac Lab adapter and a standalone Python workflow.
+
+ To add your project, open a pull request updating this page and the README with a repository link
+ and a short description. Your repository should document its Isaac Lab 3.0+ compatibility.

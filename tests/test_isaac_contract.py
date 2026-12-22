@@ -33,9 +33,11 @@ def cfg(**kwargs):
     return SimpleNamespace(**(defaults | kwargs))
 
 
-@pytest.fixture
-def sensor_module(monkeypatch):
+@pytest.fixture(params=["lab3.0", "lab3.1"])
+def sensor_module(request, monkeypatch):
     """Small, declared Lab 3 timestamp/config/view doubles; production class executes."""
+    lab31 = request.param == "lab3.1"
+
     class Base:
         def __init__(self, config):
             self.cfg, self.is_initialized = config, False
@@ -47,7 +49,7 @@ def sensor_module(monkeypatch):
             self._is_outdated = torch.ones(3, dtype=torch.bool)
 
         def _resolve_rigid_body_ancestor_expr(self):
-            return "env_.*/Robot/base", None, None
+            return "/World/envs/env_[^/]+/Robot/base", None, None
 
         def update(self, dt, force_recompute=False):
             if not self.is_initialized:
@@ -68,6 +70,51 @@ def sensor_module(monkeypatch):
             self._timestamp_last_update[ids] = 0
             self._is_outdated[ids] = True
 
+    class Base31(Base):
+        """Lab 3.1: rows stay current until invalidated; a row with no sample yet is stamped -1."""
+        def _initialize_impl(self):
+            super()._initialize_impl()
+            self._timestamp_last_update -= 1
+            self._elapsed_since_update = torch.zeros(3, dtype=torch.float64)
+            self._is_outdated[:] = False
+            self._data_dirty = False  # a read recomputes only after time advanced or an invalidation
+
+        def update(self, dt, force_recompute=False):
+            if not self.is_initialized:
+                return
+            self._timestamp += dt
+            self._elapsed_since_update += dt
+            self._data_dirty |= dt > 0
+            if dt > 0:
+                self._is_outdated |= ((self._timestamp_last_update < 0)
+                                      | (self._elapsed_since_update >= self.cfg.update_period - 1e-6))
+            if force_recompute:
+                self._update_outdated_buffers()
+
+        def _update_outdated_buffers(self):
+            if not self._data_dirty:
+                return
+            done = self._is_outdated.clone()
+            super()._update_outdated_buffers()
+            self._elapsed_since_update[done] = 0
+            self._data_dirty = False
+
+        def _resolve_indices_and_mask(self, env_ids=None, env_mask=None):
+            mask = torch.zeros(3, dtype=torch.bool)
+            mask[indices(3, "cpu", env_ids, env_mask)] = True
+            return mask
+
+        def reset(self, env_ids=None, env_mask=None):
+            mask = self._resolve_indices_and_mask(env_ids, env_mask)
+            self._timestamp[mask], self._timestamp_last_update[mask] = 0, -1
+            self._elapsed_since_update[mask] = 0
+            self._is_outdated[mask] = False
+
+        def _invalidate_buffers(self, env_mask=None):
+            assert env_mask is None or env_mask.dtype == torch.bool
+            self._is_outdated[slice(None) if env_mask is None else env_mask] = True
+            self._data_dirty = True
+
     class BaseCfg:
         prim_path: str = "env_.*/Robot/base"
         update_period: float = .05
@@ -86,22 +133,27 @@ def sensor_module(monkeypatch):
     transforms = torch.tensor([[.2, 0, 1, 0, 0, 0, 1],
                                [20.2, 0, 1, 0, 0, 0, 1],
                                [40.2, 0, 1, 0, 0, 0, 1]])
-    view = SimpleNamespace(count=3, get_transforms=lambda: transforms)
+    refreshed = []  # the view serves poses only after the manager refreshed link kinematics
+    view = SimpleNamespace(count=3, get_transforms=lambda: refreshed.pop() and transforms)
 
-    class PhysxManager:
-        @classmethod
-        def get_physics_sim_view(cls):
-            return SimpleNamespace(create_rigid_body_view=lambda expr: view)
+    def create_view(expr):
+        view.expr = expr
+        return view
 
+    # The simulation runs Isaac Sim PhysX. No environment registered a scene.
+    context = SimpleNamespace(
+        physics_sim_view=SimpleNamespace(create_rigid_body_view=create_view),
+        get_scene_data_provider=lambda: SimpleNamespace(get_interactive_scene=lambda: None),
+        **{"backend_manager" if lab31 else "physics_manager":  # Lab 3.0 holds the manager class
+           SimpleNamespace(update_kinematics=lambda: refreshed.append(True))})
     modules = {name: ModuleType(name) for name in (
         "isaaclab", "isaaclab.sensors", "isaaclab.utils", "isaaclab.utils.configclass",
-        "isaaclab.sim", "isaaclab_physx", "isaaclab_physx.physics")}
-    modules["isaaclab.sensors"].SensorBase = Base
+        "isaaclab.sim", "isaaclab.sim.utils.queries")}
+    modules["isaaclab.sensors"].SensorBase = Base31 if lab31 else Base
     modules["isaaclab.sensors"].SensorBaseCfg = BaseCfg
     modules["isaaclab.utils.configclass"].configclass = configclass
-    modules["isaaclab.sim"].SimulationContext = SimpleNamespace(
-        instance=lambda: SimpleNamespace(physics_manager=PhysxManager))
-    modules["isaaclab_physx.physics"].PhysxManager = PhysxManager
+    modules["isaaclab.sim.utils.queries"].path_expr_to_glob = lambda expr: expr.replace("[^/]+", "*")
+    modules["isaaclab.sim"].SimulationContext = SimpleNamespace(instance=lambda: context)
     for name, module in modules.items():
         monkeypatch.setitem(sys.modules, name, module)
     name = "scentience_isaaclab.olfactory_sensor"
@@ -219,6 +271,15 @@ def test_three_dimensional_mount_child_frame_and_stereo(sensor_module):
     assert torch.count_nonzero(data.channels) == 0
 
 
+def test_physx_only_guard_and_clone_glob(sensor_module):
+    assert make_sensor(sensor_module)._view.expr == "/World/envs/env_*/Robot/base"
+    context = sys.modules["isaaclab.sim"].SimulationContext.instance()
+    for view in ([object()], None):  # Newton returns a list of its views, OvPhysX None
+        context.physics_sim_view = context.backend_manager = view
+        with pytest.raises(RuntimeError, match="PhysX only"):
+            make_sensor(sensor_module)
+
+
 def test_view_count_must_match_clone_count(sensor_module):
     sensor_module[2].count = 6
     with pytest.raises(RuntimeError, match="one rigid body"):
@@ -232,6 +293,34 @@ def test_origins_required_and_shape_checked(sensor_module):
         _ = sensor.data
     with pytest.raises(ValueError, match="expected 3"):
         sensor.set_env_origins(torch.zeros(2, 3))
+
+
+def test_environment_scene_supplies_unbound_origins(sensor_module):
+    """An environment samples in its constructor; its registered scene's origins are shared."""
+    module = sensor_module[0]
+    sensor = module.OlfactorySensor(module.OlfactorySensorCfg(
+        transport_backend="numpy", device_backend="numpy",
+        plume=FilamentPlumeConfig(max_filaments=64, meander_std_rad=0.)))
+    scene = SimpleNamespace(sensors={"nose": sensor},
+                            env_origins=torch.tensor([[0., 0, 0], [20., 0, 0], [40., 0, 0]]))
+    context = sys.modules["isaaclab.sim"].SimulationContext.instance()
+    context.get_scene_data_provider = lambda: SimpleNamespace(get_interactive_scene=lambda: scene)
+    sensor._initialize_impl()
+    sensor.is_initialized = True
+    sensor.update(.06)
+    assert bool(sensor.data.valid.all())
+    scene.env_origins[1, 0] = 28.  # a terrain curriculum moves an origin in place
+    assert sensor._origins[1, 0] == 28.
+    explicit = torch.tensor([[1., 0, 0], [2., 0, 0], [3., 0, 0]])
+    sensor.set_env_origins(explicit)  # an explicit binding wins over the registered scene
+    sensor._initialize_impl()
+    assert torch.equal(sensor._origins, explicit)
+    for other in (SimpleNamespace(sensors={"nose": object()}), None):  # not this sensor's scene, or none
+        context.get_scene_data_provider = lambda: SimpleNamespace(get_interactive_scene=lambda: other)
+        sensor._env_origins_input = None
+        sensor._initialize_impl()
+        with pytest.raises(RuntimeError, match="env_origins"):
+            _ = sensor.data
 
 
 def test_lazy_timing_and_empty_mask_no_state_advance(sensor_module):
@@ -258,6 +347,7 @@ def test_lazy_timing_and_empty_mask_no_state_advance(sensor_module):
 def test_partial_reset_isolation_masks_clocks_and_stale_data(sensor_module):
     sensor = make_sensor(sensor_module)
     sensor.update(.08)
+    assert sensor.data.sample_dt.tolist() == pytest.approx([.08] * 3)  # Lab 3.1: not .08 - (-1)
     initial = sensor.data.channels.clone()
     mask = torch.tensor([False, True, False])
     sensor.reset(env_ids=[0], env_mask=mask)  # mask takes precedence
@@ -275,6 +365,11 @@ def test_partial_reset_isolation_masks_clocks_and_stale_data(sensor_module):
     unchanged = sensor.data.channels.clone()
     sensor.reset(env_ids=[])
     assert torch.equal(sensor.data.channels, unchanged)
+    sensor.update(.02)
+    sensor.reset(env_ids=[1])  # mid-period: rows 0 and 2 must not refresh
+    assert sensor.data.timestamp.tolist() == pytest.approx([.14, 0., .14])
+    sensor.update(.04)  # rows 0 and 2 are due after .06 s; row 1 is .04 s into its period
+    assert sensor.data.sample_dt.tolist() == pytest.approx([.06, 0., .06])
 
 
 def test_selected_different_elapsed_times_and_stereo_dispatch():
@@ -355,6 +450,16 @@ def test_imu_proxy_frames_gravity_timestamps_snapshot():
         read_imu(sensor, gravity_w=(0, 0, -9.81))
     with pytest.raises(ValueError, match="name"):
         read_imu(sensor, rotation_target_from_imu=(0, 0, 0, 1))
+
+
+def test_imu_unsampled_lab31_clock_is_time_zero_and_invalid():
+    sensor = SimpleNamespace(data=SimpleNamespace(lin_acc_b=torch.zeros(2, 3), ang_vel_b=torch.zeros(2, 3)),
+                             _timestamp_last_update=torch.tensor([.2, -1.]))  # -1: no sample since reset
+    sample = read_imu(sensor)
+    assert sensor._timestamp_last_update.tolist() == pytest.approx([.2, -1.])  # Lab's clock is untouched
+    assert sample.timestamp.tolist() == pytest.approx([.2, 0.]) and sample.valid.tolist() == [True, False]
+    with pytest.raises(ValueError, match="nonnegative"):
+        read_imu(sensor, timestamp=torch.tensor([.2, -1.]))
 
 
 def test_imu_no_fabricated_timestamp():
@@ -456,3 +561,25 @@ def test_numpy_reset_without_randomization_preserves_calibration():
     before = [m.r0 for m in batch.units[0].device.mox]
     batch.reset([0], randomize=False)
     assert [m.r0 for m in batch.units[0].device.mox] == before
+
+
+def test_smoke_summary_distinguishes_response_from_valid_stereo_exposure():
+    from scripts.verify_in_isaac import summarize
+
+    arrays = dict(valid=np.array([[False], [True]]),
+                  channels=np.array([[[0.]], [[0.92]]]),
+                  ground_truth=np.array([[[20.]], [[0.]]]),
+                  ground_truth_right=np.zeros((2, 1, 1)))
+    summary = summarize(arrays, ["red"])
+    assert summary["exposure"] == "binding-only"
+    assert summary["channel_ranges"]["red"] == [0.92, 0.92]
+    arrays["ground_truth_right"][1] = 3.
+    summary = summarize(arrays, ["red"])
+    assert summary["max_left_ppm"] == 0 and summary["max_right_ppm"] == 3.
+    assert summary["max_ground_truth_ppm"] == 3.
+    arrays["ground_truth_right"][1] = np.nan
+    with pytest.raises(ValueError, match="nonfinite"):
+        summarize(arrays, ["red"])
+    arrays["valid"][:] = False
+    with pytest.raises(ValueError, match="missing valid"):
+        summarize(arrays, ["red"])

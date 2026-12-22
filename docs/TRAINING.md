@@ -1,12 +1,15 @@
 # Training with chemical and inertial observations
 
+In the plane we need give only the forward speed and the rate of turning.
+On a quadruped the realization of even so simple a command is a problem
+in itself. We may, however, study the choice of direction before settling
+the question of how the robot is to accomplish the turn.
+
 ## Runnable standalone reference
 
-Use [scripts/train_sb3.py](../scripts/train_sb3.py) with
-[configs/navigation.json](../configs/navigation.json) for the implemented CPU
-navigation environment. It supports PPO, SAC and TD3 with saved observation
-history and normalization. This trains planar navigation, not Isaac robot
-actuation or a locomotion/flight controller.
+The [standalone trainer](../scripts/train_sb3.py) uses the
+[planar navigation environment](../configs/navigation.json) on a CPU.
+It supports PPO, SAC and TD3, observation history and normalization.
 
 ```bash
 python scripts/train_sb3.py --algorithm ppo --config configs/navigation.json --steps 100000 --out runs/ppo_trial
@@ -20,33 +23,34 @@ current standalone command interface and [SETUP.md](../SETUP.md) for dependencie
 
 ## Isaac task status
 
-The former `Isaac-PlumeNav-Scentience-v0` registration has been removed. Its
-class did not spawn a robot/sensor or apply actions, declared 11 observations
-but produced 8, used world wind as body wind, and had no runner configuration.
-Registering it made an incomplete sketch appear trainable.
+For an Isaac experiment, supply the robot and its locomotion or flight
+controller. MORobo provides the chemical sensor, inertial observations,
+MDP terms and a registry helper for the completed task. The former
+`Isaac-PlumeNav-Scentience-v0` registration has been retired. The
+[fixed-root experiment](ISAAC_COMPATIBILITY.md) tests the instruments
+while leaving the question of locomotion open.
 
-The integration now provides a robot-agnostic sensor, standard Imu adapters,
-MDP terms, and a **usable explicit registry helper** for completed robot tasks.
-It does not register a replacement generic robot/controller or ship arbitrary
-runner hyperparameters as a tested robot policy. The fixed-root live smoke is
-sensor verification, not an RL task.
-
-Generate an external task using the [official Lab 3 generator](https://isaac-sim.github.io/IsaacLab/v3.0.0-beta2/source/overview/own-project/template.html):
+Begin with the [Lab 3 project generator](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/developer-tools/template_generator.html).
 
 ```bash
-./isaaclab.sh --new
+isaaclab --new
 ```
 
-Select a direct or manager-based workflow and the runner libraries you need.
-Keep the generated task-specific runner configs and scripts. For each robot,
-implement and verify these components before starting training:
+Lab 3.0.0 also accepts `./isaaclab.sh --new`. Lab 3.1 removed that wrapper.
+Generate the project from the Lab checkout you intend to use, since the
+paths in its `pyproject.toml` are relative. Select a direct or manager-based
+workflow and keep the generated runner configurations. Verify the following
+for each robot before training.
 
 1. Its asset, rigid mounting link, articulation actuators and action mapping.
    A navigation policy for a quadruped/humanoid commonly commands an existing
    locomotion controller; a drone needs a flight controller. Chemical sensing
    does not supply either controller.
 2. Scene origins, local source/emitter placement, boundaries and observations.
-   Bind `scene["nose"].set_env_origins(scene.env_origins)` before first capture.
+   A direct or manager-based environment registers its scene, and the nose shares
+   that scene's origins, including ones a terrain curriculum moves. Call
+   `scene["nose"].set_env_origins(...)` only for a bare `InteractiveScene` or
+   for origins that differ from `scene.env_origins`; that call copies them.
 3. Rewards, success and failure conditions, time-limit truncation, action scaling,
    and selective reset of robot, sensor, transport and observation history.
 4. Runner observation groups, declared dimensions, normalization, rollout horizon,
@@ -57,11 +61,26 @@ advances transport in `scene.update(physics_dt)`; no extra pre-action plume step
 is needed. For source-distance rewards, compare positions in the same local or
 world frame, including each environment origin.
 
+The sensor reads Isaac Sim PhysX views, so the task's simulation config must
+select that backend. Lab's own tasks default to Newton presets:
+
+```python
+try:  # Lab 3.1 renamed the package
+    from isaaclab_isaacsim.physics import PhysxCfg
+except ModuleNotFoundError:
+    from isaaclab_physx.physics import PhysxCfg
+
+# in your environment config's __post_init__
+self.sim.physics = PhysxCfg()
+```
+
 ## Common runner registry
 
-`task_kwargs` and `register_task` use the same loader keys as the
-[official Lab 3 task registry](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab_tasks/isaaclab_tasks/direct/cartpole/__init__.py).
-Imports do not register any unfinished task; duplicate IDs are rejected.
+`task_kwargs` and `register_task` build the loader keys of the
+[official Lab 3 task registry](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab_tasks/isaaclab_tasks/core/cartpole/__init__.py)
+for the four runners below. Other keys, such as `default_agent`, need
+`gym.register` directly. Imports do not register any unfinished task;
+duplicate IDs are rejected.
 
 | Helper runner name | Isaac registry key | Config supplied by your completed task |
 |---|---|---|
@@ -93,19 +112,34 @@ existing `gym.register(..., kwargs=...)` configuration. The helper validates
 entry-point structure and known runner names; it does not fabricate missing
 config modules, verify external controllers, or install a runner.
 
-Import your task package in the generated train/play script before task lookup.
-Then use that external project's runner script, for example:
+The generated project declares an `isaaclab.tasks` entry point. The `isaaclab`
+command imports that package before it looks up a task, so call `register_task`
+from the package the entry point names and install the project into Lab's
+environment with `uv pip install --python "$VIRTUAL_ENV/bin/python" --no-deps -e <project>`.
+Then train and play with Lab's command, always from the same directory because
+checkpoints go to `./logs/`:
 
 ```bash
-python scripts/rsl_rl/train.py --task Isaac-MyRobot-Scentience-v0 --headless
-python scripts/rsl_rl/play.py --task Isaac-MyRobot-Scentience-v0 --checkpoint /path/to/checkpoint.pt
+isaaclab train --rl_library rsl_rl --task Isaac-MyRobot-Scentience-v0
+isaaclab play --rl_library rsl_rl --task Isaac-MyRobot-Scentience-v0 --checkpoint latest
 ```
 
-Those commands run in the **generated external project**, not this repository.
-Use the scripts/flags generated for your installed version; runner availability
-and wrappers are described by the official
-[workflow guide](https://isaac-sim.github.io/IsaacLab/v3.0.0-beta2/source/overview/reinforcement-learning/rl_existing_scripts.html)
-and [library comparison](https://isaac-sim.github.io/IsaacLab/v3.0.0-beta2/source/overview/reinforcement-learning/rl_frameworks.html).
+Those commands train the **generated external project's** task, not anything
+in this repository. `--rl_library` is required because the helper sets no
+default agent. If Lab 3.1 reports an unknown task ID, read the command's
+output: a task package that fails to import is only reported as a warning
+there. The project's own environment (`uv sync`, as its README describes)
+holds neither Isaac Sim nor Scentience. Runner availability and wrappers are
+described by the official
+[workflow guide](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/how-to/run_rl_training.html)
+and [library comparison](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/concepts/reinforcement_learning.html).
+
+On December 21, 2026, this path ran on both supported Lab releases, in a
+project made by `isaaclab --new` and in a hand-written package with the same
+entry point: Lab's cartpole carrying a nose and an Imu on its cart, PPO with
+RSL-RL on 16 environments, then playback of the saved checkpoint. That run shows that
+registration, observations, resets and the runner work together. It measures
+no policy quality. See the [compatibility record](ISAAC_COMPATIBILITY.md).
 PPO is a useful first experiment with parallel simulation; SAC/TD3 comparisons
 are available in the standalone runner. No algorithm is established here as
 best for plume navigation, and runner support does not imply every algorithm
@@ -113,10 +147,11 @@ works with every Isaac task or observation structure.
 
 ## Observation history and privileged information
 
-Chemical sensor response, sampling delays and intermittent plumes make temporal
-context useful. Isaac already implements per-term history, so use the
-[ObservationTermCfg](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0-beta2/source/isaaclab/isaaclab/managers/manager_term_cfg.py)
-fields rather than introducing another read-driven history buffer:
+The same reading may occur as the robot enters a plume and as it leaves.
+To distinguish these cases we may give the policy a short history of
+readings. For a recurrent treatment see [Singh et al.](https://www.nature.com/articles/s42256-022-00599-w).
+Here we retain eight observations by means of Isaac Lab’s
+[ObservationTermCfg](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab/isaaclab/managers/manager_term_cfg.py).
 
 ```python
 from isaaclab.managers import ObservationGroupCfg, ObservationTermCfg, SceneEntityCfg
@@ -152,7 +187,7 @@ explicitly manage their own buffers and reset only the affected rows.
 The accelerometer term is proper acceleration, including its gravity response.
 All inertial axes belong to the mounted Imu, not implicitly the robot base.
 Prefer equal Imu/nose mounting axes, or make any frame conversion explicit.
-For both chemical dynamics and the inspected beta2 Imu, use update_period=0 and
+For both chemical dynamics and the PhysX Imu, use update_period=0 and
 `lazy_sensor_update=False`. Let manufacturer models enforce their internal
 output cadence. A slow Lab period integrates the final exposure across the
 whole skipped interval and can miss intervening whiffs; see the integration guide.

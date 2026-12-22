@@ -17,7 +17,7 @@ from .airflow.fields import UniformAirflow, GridAirflow, potential_flow
 from .chemistry.registry import Species, SpeciesRegistry, DEFAULT_REGISTRY
 from .provenance import Evidence, ProvenanceRegistry, coeff
 
-__version__ = "0.1.0"
+__version__ = "2.5.1"
 __all__ = ["OlfactionWorld", "FilamentPlume", "FilamentPlumeConfig",
            "PointEmitter", "LineEmitter", "BoxEmitter", "OccupancyGrid",
            "UniformAirflow", "GridAirflow", "potential_flow",

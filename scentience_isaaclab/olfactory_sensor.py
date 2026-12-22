@@ -13,7 +13,7 @@ import torch
 from ._torch import as_torch, indices, quaternion, quat_apply, quat_inverse_apply, quat_mul
 from .backends import build_backends
 
-# Broken/pre-AppLauncher Isaac imports must fail visibly. Pure adapters and
+# Broken Isaac imports must fail visibly. Pure adapters and
 # MDP terms remain importable without Isaac; this actual subclass requires it.
 from isaaclab.sensors import SensorBase, SensorBaseCfg
 from isaaclab.utils.configclass import configclass
@@ -39,8 +39,9 @@ class OlfactorySensorData:
 class OlfactorySensor(SensorBase):
     """One device and isolated local plume per environment; any rigid robot link.
 
-    prim_path may name a rigid body or fixed child frame. Bind cloned scene
-    origins with set_env_origins(scene.env_origins) before sampling.
+    prim_path may name a rigid body or fixed child frame. A manager-based or
+    direct environment's scene supplies its origins; any other scene binds them
+    with set_env_origins(scene.env_origins) before sampling.
     scene.update(physics_dt) advances transport once. Do not also step the plume
     in a DirectRLEnv action hook.
     """
@@ -85,15 +86,19 @@ class OlfactorySensor(SensorBase):
     def _initialize_impl(self):
         super()._initialize_impl()
         import isaaclab.sim as sim_utils
-        from isaaclab_physx.physics import PhysxManager
+        from isaaclab.sim.utils.queries import path_expr_to_glob
 
-        if sim_utils.SimulationContext.instance().physics_manager is not PhysxManager:
+        # Only Isaac Sim PhysX has a tensor simulation view: Newton returns a list of views, OvPhysX None.
+        sim = sim_utils.SimulationContext.instance()
+        if not hasattr(sim.physics_sim_view, "create_rigid_body_view"):
             raise RuntimeError("OlfactorySensor currently supports Isaac Lab PhysX only")
         if not math.isfinite(self.cfg.update_period) or self.cfg.update_period < 0:
             raise ValueError("update_period must be finite and nonnegative")
-        self._physics_sim_view = PhysxManager.get_physics_sim_view()
+        # A state write defers articulation link poses until the manager refreshes them.
+        manager = sim.backend_manager if hasattr(sim, "backend_manager") else sim.physics_manager  # Lab 3.0
+        self._update_kinematics = manager.update_kinematics
         expr, fixed_pos, fixed_quat = self._resolve_rigid_body_ancestor_expr()
-        self._view = self._physics_sim_view.create_rigid_body_view(expr.replace(".*", "*"))
+        self._view = sim.physics_sim_view.create_rigid_body_view(path_expr_to_glob(expr))
         if self._view.count != self._num_envs:
             raise RuntimeError(f"prim_path must resolve one rigid body per environment: "
                                f"{self._view.count} bodies for {self._num_envs} environments")
@@ -113,6 +118,12 @@ class OlfactorySensor(SensorBase):
             raise ValueError("left/right_probe_pos must be finite xyz vectors")
         if not bool(torch.isfinite(self._offset_pos).all()):
             raise ValueError("offset position must be finite")
+        if self._env_origins_input is None:
+            # An environment samples in its constructor, before a caller could bind origins. Its
+            # registered scene's origins are shared, not copied: a terrain curriculum moves them.
+            scene = sim.get_scene_data_provider().get_interactive_scene()
+            if scene is not None and any(sensor is self for sensor in scene.sensors.values()):
+                self._env_origins_input = scene.env_origins
         self._plume, self._device_model, species = build_backends(self.cfg, n, self._device)
         self._bind_origins()
         names = tuple(self._device_model.channel_names)
@@ -132,6 +143,8 @@ class OlfactorySensor(SensorBase):
             valid=torch.zeros(n, dtype=torch.bool, device=self._device),
             channel_names=names, species_names=species,
         )
+        if hasattr(self, "_invalidate_buffers"):  # Lab 3.1 keeps new rows current: read their pose.
+            self._invalidate_buffers()
 
     def update(self, dt, force_recompute=False):
         if not math.isfinite(dt) or dt < 0:
@@ -146,6 +159,7 @@ class OlfactorySensor(SensorBase):
             return
         if self._num_envs > 1 and self._env_origins_input is None:
             raise RuntimeError("call nose.set_env_origins(scene.env_origins) before batched sampling")
+        self._update_kinematics()
         transforms = as_torch(self._view.get_transforms())[ids]
         body_p, body_q = transforms[:, :3], quaternion(transforms[:, 3:])
         p = body_p + quat_apply(body_q, self._offset_pos)
@@ -154,7 +168,11 @@ class OlfactorySensor(SensorBase):
         self._data.pos_w[ids], self._data.quat_w[ids] = p, q
         self._data.probe_pos_w[ids] = probes
         now = as_torch(self._timestamp)[ids]
-        elapsed = now - as_torch(self._timestamp_last_update)[ids]
+        # Lab 3.1 accumulates the time since each row's last refresh and stamps a row that
+        # has not sampled yet with -1; Lab 3.0 only has the timestamp of that refresh.
+        elapsed = (as_torch(self._elapsed_since_update)[ids].to(now.dtype)
+                   if hasattr(self, "_elapsed_since_update")
+                   else now - as_torch(self._timestamp_last_update)[ids])
         # Initial/reset reads do not advance dynamics, draw noise or claim a sample.
         positive = elapsed > 0
         ids, probes, q, now, elapsed = (ids[positive], probes[positive], q[positive],
@@ -181,6 +199,8 @@ class OlfactorySensor(SensorBase):
         if not ids.numel():
             return
         super().reset(env_ids=ids)
+        if hasattr(self, "_invalidate_buffers"):  # Lab 3.1 keeps reset rows current: read their pose.
+            self._invalidate_buffers(self._resolve_indices_and_mask(ids))
         self._plume.reset(ids)
         self._device_model.reset(ids, randomize=self.cfg.randomize_per_episode)
         for value in vars(self._data).values():

@@ -1,9 +1,16 @@
 # Chemical plume transport
 
-The NumPy solver is the scientific reference. The Warp solver implements its
-uniform-wind, single-species point-source subset. The default Gaussian
-normalization, Farrell Model 2 growth, stationary per-filament OU velocities,
-shared bearing meander, and three-sigma sampling cutoff define the default model.
+We may increase the frequency of emission of the filaments for either of
+two reasons. We may wish to emit more gas, or we may wish to represent
+the same quantity of gas by a greater number of filaments. The distinction
+is essential if we propose to vary the numerical resolution of an experiment.
+
+The [model equations](CHEMICAL_MODEL.md) describe Gaussian filaments with
+Farrell Model 2 growth, individual turbulent velocities and a common
+fluctuation in bearing. The default sampling radius is three standard
+deviations. NumPy gives the reference calculation. Warp covers the
+[single-species, uniform-wind case](#cpu-and-warp-feature-contract) with a
+point source.
 
 ## Configuration and units
 
@@ -23,13 +30,14 @@ ppm = plume.sample_species([[2.0, 0.0, 1.0]])
 budget = plume.diagnostics()
 ```
 
-`molar_rate_mol_s=None` preserves the legacy source: a packet contains
+With `molar_rate_mol_s=None` the original prescription assigns each packet
 `(ppm_center_initial / 1e6) * n_air * (2*pi)**1.5 * sigma0**3` moles.
-Setting a molar rate Q overrides `ppm_center_initial`; each packet contains
-`Q / release_rate_hz` moles. The release frequency then controls packet
-resolution without changing the nominal molar source rate. A positive Q needs
-a positive release frequency. Changing packet resolution still changes local
-intermittency and peaks; it is not a claim of identical concentration records.
+Doubling the frequency then doubles the nominal molar rate.
+
+With a specified molar rate Q, each packet contains `Q / release_rate_hz`
+moles. Doubling the frequency now halves the amount in each packet.
+A positive Q requires a positive frequency. Even in this second case the
+peak concentrations and the intervals between encounters may change.
 
 Explicit `PointEmitter`, `LineEmitter`, and `BoxEmitter` objects accept the same
 `molar_rate_mol_s` option. Set it on each emitter when using `cfg.emitters`;
@@ -194,12 +202,10 @@ Diagnostics and reset take host snapshots; they are not CUDA-graph-safe operatio
 | Ambient gas | Background is a prescribed uniform reservoir, not a transported or reacting field. |
 | Mean airflow | Potential flow does not reproduce wakes or recirculation; use an appropriate imported CFD field when needed. |
 
-Intermittency gates are regression checks for a specified scenario and threshold,
-not general certification against turbulence theory. `tail_exponent` reports an
-empirical CCDF slope. Celani et al.'s -3/2 probability-density exponent corresponds
-to -1/2 for an ideal untruncated CCDF; finite cutoffs affect empirical fits. See
-the [primary paper, equations (5) and (6)](https://arxiv.org/html/1411.3507#S3).
-The numerical regression-gate thresholds are unchanged.
+For the interpretation of `tail_exponent`, see the
+[statistical comparison](RESEARCH_WORKFLOW.md#statistical-interpretation)
+with [Celani et al., equations (5) and (6)](https://arxiv.org/html/1411.3507#S3).
+The regression thresholds belong to the stated scenario and sampling rule.
 
 ## Validation
 
@@ -218,8 +224,6 @@ suite on Python 3.10 and 3.12. Local CPU testing uses Warp 1.17 with
 `WARP_CACHE_PATH=/tmp/scentience-warp-cache MPLCONFIGDIR=/tmp/scentience-mpl`;
 CUDA coverage requires a CUDA-enabled build and device.
 
-Release validation on 2026-09-09: the full non-Isaac suite completed with
-**328 passed, 14 CUDA skips** in 83.95 s. The final focused contract run,
-including the line-of-sight endpoint checks, completed with **131 passed**.
-These results validate the CPU backends; Isaac execution and CUDA execution
-are not covered by these runs.
+The [validation record](VALIDATION.md) gives the results of the September
+CPU tests. For the later CUDA and Isaac runs see the
+[compatibility record](ISAAC_COMPATIBILITY.md).

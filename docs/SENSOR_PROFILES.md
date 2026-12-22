@@ -1,9 +1,17 @@
 # Optional manufacturer sensor profiles
 
-These are standalone NumPy **simulation models**. No device connection,
-manufacturer firmware, MethodSCRIPT interpreter, PalmSens SDK, or new dependency
-is included. Manufacturer specifications set defaults; the approximations below
-are this project's model choices. They do not constitute manufacturer validation.
+The SCD41 profile gives us a reading every five seconds. Why, then,
+should we allow a minute for the instrument to register 63% of a change
+in concentration? The five seconds separate two reports. The minute
+characterizes the response of the instrument. In a plume the distinction
+can determine whether a succession of brief encounters appears as one
+prolonged exposure.
+
+The [Sensirion](#sensirion-scd30-scd40-and-scd41) and
+[PalmSens](#palmsens-emstat-pico-electronics-and-attached-cells) profiles
+run in NumPy. The tables give the manufacturer specifications. The
+equations and approximations are those of MORobo. No device, firmware,
+MethodSCRIPT interpreter or PalmSens SDK is required.
 
 ## Public API and world integration
 
@@ -132,8 +140,11 @@ the supplied RNG. Construct another channel with the same seed to replay noise.
 
 ## PalmSens EmStat Pico electronics and attached cells
 
-EmStat Pico is a potentiostat, not an analyte-selective sensor. Its circuitry
-supports two low-speed potentiostat channels; the high-speed resource is shared.
+The EmStat Pico measures a current under a prescribed potential. What
+concentration shall we assign to this current? The answer depends on the
+cell, its bias and its calibration. The potentiostat alone cannot supply
+it. There are two low-speed channels and one shared high-speed resource.
+
 See [PalmSens hardware datasheet Rev.7-2023-011, pp.1/11](https://www.palmsens.com/app/uploads/2023/04/PSDAT-ESP-EmStat-Pico-Datasheet.pdf)
 and [PalmSens developer specifications](https://dev.palmsens.com/espico/espico_specs.html).
 The software-oriented brochure distinguishes sequential independent cells from

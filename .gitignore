@@ -16,6 +16,8 @@ dist/
 notes/
 *.DS_Store
 runs/
+# `isaaclab train` and `isaaclab play` write ./logs/ when run from this checkout.
+/logs/
 *.ps1
 /_paper/
 /_to_delete/

@@ -1,69 +1,114 @@
-# Reproducible olfactory robotics experiments
+# An experiment in olfactory navigation
 
-The package separates air concentration, instrument observations, and privileged
-evaluation data. This makes it possible to identify whether a failed policy
-lost the plume, failed to resolve a whiff, or failed to control its robot.
+Suppose that, in the course of a search, the robot has turned about and
+left the plume. Was its procedure a bad one? Before passing judgment on
+the procedure we should like to know whether the gas reached the instrument,
+whether the instrument responded, and what the robot did upon receiving
+this information. In a simulation we have the considerable advantage of
+being able to examine these three matters separately.
 
 ## Visual inspection
 
-`python scripts/plot_plume.py --out runs/plume` produces a labeled XY
-concentration slice, wind vectors, a probe location, and aligned air/device
-traces. Its JSON sidecar records parameters, software versions, the seed and
-configuration hash. Use `--config configs/scd41.json` to view a CO₂ scenario.
-The logarithmic colorbar remains in ppm; particle density is not substituted
-for concentration. `visualization.concentration_slice` also returns arrays for
-your own visualization pipeline without importing Matplotlib.
+Run `python scripts/plot_plume.py --out runs/plume` with the `viz` extra
+installed. In `plume.png` the upper figure gives a horizontal section of the
+plume at one instant. The two curves below it give the history at a single
+point, marked on the section. It is quite possible for the point to lie in
+clear air in the figure and for the instrument still to show the effects of
+a considerable exposure.
 
-`plot_verification.py` compares the slow/fast MOX responses and separated
-stereo probes. Its wide demonstration baseline is explicitly labeled; do not
-interpret that plot as a measured device geometry. `PlumeNavEnv` supports
-`render_mode="rgb_array"` for Gymnasium video wrappers. Rendering is optional
-and should be disabled during throughput measurements.
+The color scale gives concentration in ppm on a logarithmic scale.
+`run.json` records the parameters, software versions, seed and configuration
+hash. Add `--config configs/scd41.json` for a CO₂ experiment.
+`visualization.concentration_slice` returns the numerical array without
+requiring Matplotlib.
+
+`plot_verification.py` compares two rates of response and two positions
+of the probe. The separation of the probes is exaggerated for the purpose
+of the illustration. For a video use `PlumeNavEnv` with
+`render_mode="rgb_array"`. Omit rendering when timing the calculation.
 
 ## Benchmarks and metrics
+
+Let us give the random, cast-and-surge and stereo cast-and-surge procedures
+the same initial conditions. With the `envs` extra installed, the following
+comparison uses seeds 100 through 119 for each procedure.
 
 ```bash
 python scripts/benchmark.py --config configs/navigation.json --episodes 20 --seed 100 --record --out runs/eval
 ```
 
-Each baseline receives the same episode seeds and configuration. Output includes
-per-episode CSV, an aggregate JSON report, and optional trajectories. Report:
+The [environment](../scentience_olfaction/envs/plume_nav.py) ends the trial
+when the robot enters a circle about the source. Its radius defaults to
+one meter. A procedure which never declares that it has found the source
+may consequently have a high success rate and no false declarations.
+We should learn very little about its ability to recognize the source
+from either figure.
 
-- Success rate with its Wilson 95% interval and the number of episodes.
-- Final source distance, elapsed time and path length in metres.
-- Sensor-only declaration and false-declaration counts, separately from the
-  privileged source-radius termination used to evaluate the search.
-- SPL in the environment info: success weighted by the shortest distance to
-  the success-radius boundary divided by travelled distance. This planar task
-  uses straight-line distance and has no robot collision/path planner.
-- Sensor contact fraction: steps whose maximum MOX deflection exceeds 0.01.
-  This is an instrument threshold, not ground-truth plume intermittency.
+Read `episodes.csv` together with `summary.json`. For each procedure report
+the number of trials, the proportion of successes and its Wilson 95%
+interval. Give the number of declarations and the number of false
+declarations separately. The episode record supplies the following
+additional information.
 
-`EpisodeRecorder` saves compressed numeric NPZ plus JSON with explicit column
-names. It copies samples at log time, rejects changing field sets/shapes, and
-allocates a new episode filename after restart. Record `obs`, `action`,
-`next_obs`, `terminated`, and `truncated` to preserve transition semantics.
-`run_metadata` adds Python/library versions and a stable SHA-256 configuration
-fingerprint. Include your Git commit, calibration dataset ID and asset versions
-in `extra_meta` when preparing a publication. Configuration hashing is not a
-complete dataset or source-code provenance system.
+| Quantity | Interpretation |
+| --- | --- |
+| `dist`, `elapsed_s`, `path_length_m` | Final distance to the nearest source in meters, elapsed seconds and distance traveled in meters. |
+| `spl` | Zero on failure. On success, the shortest distance to the circle divided by the greater of that distance and the path length, with a numerical floor on the denominator. This planar comparison uses straight-line distance. |
+| `sensor_contact_fraction` | Fraction of steps on which the largest of six metal oxide channel deflections exceeds 0.01. A different instrument might give a different fraction in precisely the same air. |
+
+With `--record`, `EpisodeRecorder` saves the numerical data in compressed
+NPZ files and the column names in JSON. It copies samples as they arrive,
+rejects changes of shape or field and assigns a fresh filename on restart.
+Keep `obs`, `action`, `next_obs`, `terminated` and `truncated` together.
+`run_metadata` records software versions and a SHA-256 hash of the
+configuration. Add the Git revision, calibration data identifier and asset
+versions to `extra_meta` to identify the experiment fully.
 
 ## Statistical interpretation
 
-The supplied long-record gate guards a particular intermittent-plume benchmark.
-Vary sensor height, wind, thresholds and source geometry when evaluating a new
-scene. Record the sampling interval and threshold with whiff/blank statistics.
-The first and last runs are censored by the observation window and excluded
-from duration summaries, including very short records.
+How long was the first interval of clear air? If the record begins in
+the midst of such an interval, we cannot say. The duration calculation
+therefore omits the first and last intervals, even in a short record.
+Report the sampling period and detection threshold. Repeat the comparison
+at different heights, winds and source geometries before drawing an
+inference about another scene.
 
-The -3/2 exponent in Celani et al. describes a probability density in a scaling
-regime; a corresponding untruncated CCDF has slope -1/2. A finite-record CCDF
-tail fit with an exponential cutoff cannot be compared directly with that PDF
-exponent. The code reports an empirical CCDF slope as a diagnostic. See
-[Celani et al., PRX 4, 041015](https://doi.org/10.1103/PhysRevX.4.041015).
+There is a second, quite elementary, difficulty in comparing exponents.
+[Celani et al.](https://doi.org/10.1103/PhysRevX.4.041015) give a power
+of −3/2 for a probability density in a scaling regime. Integrating that
+power from a given duration to infinity gives a power of −1/2 for the
+probability of exceeding that duration. MORobo estimates the slope of
+this complementary cumulative distribution. In a finite record,
+particularly one with an exponential cutoff, we need not obtain either
+exponent exactly.
 
-Use held-out seeds and entire held-out exposure sessions for evaluation. Vary
-wind, source flux, sensor response, mounting and calibration across trials.
-Compare against the included sensor-only baselines. Short training and smoke
-runs establish software functionality; they do not establish navigation quality,
-sensor accuracy, sim-to-real transfer, or calibrated odometry performance.
+## Comparison with a physical instrument
+
+Two successive readings of one instrument generally have a great deal
+in common. A random division of the readings between calibration and
+evaluation may thus give us very good agreement on an experiment we
+have, in effect, already seen. Set aside whole exposure sessions and
+whole instruments for the comparison.
+
+1. Record the mixture, concentration range, temperature, humidity, flow,
+   heater settings, converter settings and sampling interval.
+2. Determine the static sensitivity first. Then estimate rise, recovery
+   and transport delay. Examine residuals and saturation. On the reserved
+   traces compare root mean square error, correlation, lag and event counts.
+3. Supply the per-unit coefficients through `DeviceConfig` or the appropriate
+   [instrument profile](SENSOR_PROFILES.md). Record their units and calibration
+   identifiers. A precise measurement of current still leaves the relation
+   of current to concentration to be determined for the cell, bias and
+   electrodes in question.
+4. Vary the wind, source flux and mounting offsets independently of the
+   calibration. The default unit variation samples R₀. Supply measured ranges
+   for further variations in sensitivity or kinetics.
+5. In [olfactory inertial odometry](../examples/03_olfactory_inertial_odometry.py),
+   the occurrence of an odor bout alone cannot determine downwind drift.
+   Check [capture times, frames and gravity](ISAAC_INTEGRATION.md#native-isaac-sim-6-imu-and-oio)
+   before attributing a change in the drift to olfaction.
+
+The [sensor models](SCENTIENCE_MODELS.md) distinguish measurements,
+digitized curves and assumptions. The evidence registry checks the
+coefficients entered in it. A calibration supplied subsequently requires
+its own record.

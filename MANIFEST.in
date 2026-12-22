@@ -7,6 +7,7 @@ include ACKNOWLEDGEMENTS
 include scentience_olfaction/sensors/LICENSE_MODEL
 include NOTICE
 include CITATION.cff
+include SETUP.md
 include CHANGELOG.md
 include CONTRIBUTING.md
 include SECURITY.md

@@ -1,36 +1,37 @@
-# Branching and versioning
+# Branches and releases
 
-The project releases roughly bi-weekly. This file states which branch means
-what, so a user landing on the repo knows what they can trust -- the pattern
-follows the version-disciplined layout used by vendor sensor repos such as
-ST's `st-mems-isaac-sim2real`.
+`main` is the release branch. A `support/` branch, when one exists, carries
+fixes for an earlier release. Keep experiments with a new Isaac version on a
+separate branch until the [compatibility record](docs/ISAAC_COMPATIBILITY.md)
+identifies the versions tested and the results obtained.
 
-## Branches
+## Before tagging
 
-| Branch | Meaning |
-|---|---|
-| `main` | The release line. Everything on it passes the full CPU suite (`pytest -m "not isaac"`), `ruff`, the plume realism gate, and builds a clean sdist/wheel. Isaac Lab code on `main` targets **Isaac Lab 2.3.x / Isaac Sim 5.1** and is API-contract validated (`docs/ISAAC_COMPATIBILITY.md`). |
-| `support/isaac-lab-2.3` | Created the day `main` moves to a newer Isaac Lab target. Bug fixes only; no new features. Does not exist until then. |
-| `experimental/isaac-lab-3.0` | Where the `env_mask` port of `scentience_isaaclab/` will live (Isaac Lab 3.0 changes `_update_buffers_impl(env_ids)` to `(env_mask)` and `data.field` to `data.field.torch`). Isolated until `scripts/validate_install.py` passes on a live 3.0 install; never merged before that. |
+A test of the plume can be made without Isaac. A test of a mounted sensor
+requires a running scene. Record which experiment was made, on which
+installation, and with what result.
 
-Branch names encode the compatibility they affect, so a future
-`experimental/isaac-sim-6.0-python-3.12` is self-describing.
+- Run the [local checks](CONTRIBUTING.md#local-checks), including the slow
+  plume tests and the distribution build. Investigate any change in the
+  plume statistics before release.
+- For changes to `scentience_isaaclab`, run `scripts/check_isaaclab_contract.py`
+  and `scripts/check_isaaclab_binding.py` against the selected Lab version.
+  Mark any integration awaiting a live test as such.
+- Use tags of the form `vMAJOR.MINOR.PATCH`. Compare the tag with
+  `pyproject.toml` and [CITATION.cff](CITATION.cff). CI does not check their
+  agreement. Record the changes and the evidence in the [changelog](CHANGELOG.md).
 
-## Releases
+## Software DOI
 
-* Tags are `vMAJOR.MINOR.PATCH`; version lives in `pyproject.toml` and
-  `CITATION.cff` (keep them in lockstep -- CI does not check this yet).
-* Every release updates `CHANGELOG.md`. Claims that require hardware
-  (live-Isaac validation, measured coefficients) enter the changelog only
-  with their evidence attached, per the provenance policy.
+The [existing Zenodo draft for MORobo 2.5.1](https://zenodo.org/uploads/25509092)
+is for maintainers with access to the deposit. Use the reserved
+[version DOI](https://doi.org/10.5281/zenodo.25509092) in public citations.
 
-## Rules that protect users
+Attach the source ZIP for the final `v2.5.1` tag to this draft. Check the
+title, authors, version and release date against [CITATION.cff](CITATION.cff)
+and the rights statement against the [repository terms](docs/LICENSES_AND_PROVENANCE.md).
+Publish the draft and verify that the DOI resolves to the release. Enabling
+automatic archiving for the same tag risks creating a second record.
 
-1. **`main` is never red.** If the realism gate fails, the physics changed;
-   that is a release blocker, not a flaky test.
-2. **API contract before merge**: anything touching `scentience_isaaclab/`
-   must pass `scripts/check_isaaclab_contract.py` and
-   `scripts/check_isaaclab_binding.py` against the pinned wheel.
-3. **Unvalidated integrations stay labelled.** The Isaac path keeps its
-   UNVALIDATED notices until a live run is pasted into
-   `docs/ISAAC_COMPATIBILITY.md`, regardless of branch.
+For subsequent releases use **New version** on the Zenodo record. Reserve
+the version DOI before tagging and include it in the README and citation.

@@ -1,8 +1,11 @@
-# Scentience Olfaction for NVIDIA Isaac Sim and Isaac Lab
+# Scentience Machine Olfaction for Robotics (MORobo)
 
-[![Paper](https://img.shields.io/badge/arXiv-2602.19577-b31b1b)](https://arxiv.org/abs/2602.19577)
-[![Isaac Sim](https://img.shields.io/badge/Isaac%20Sim-6.x-76B900)](https://github.com/isaac-sim/IsaacSim)
-[![Isaac Lab](https://img.shields.io/badge/Isaac%20Lab-3.x-76B900)](https://github.com/isaac-sim/IsaacLab)
+[![Software DOI 10.5281/zenodo.25509092](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25509092-087E87)](https://doi.org/10.5281/zenodo.25509092)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-306998)](SETUP.md#standalone-python)
+[![Isaac Sim target](https://img.shields.io/badge/Isaac%20Sim%20target-6.3.0-76B900)](https://github.com/isaac-sim/IsaacSim/releases/tag/v6.3.0)
+[![Isaac Lab source](https://img.shields.io/badge/Isaac%20Lab%20source-3.1.0-76B900)](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.1.0)
+[![Paper in Sensors](https://img.shields.io/badge/Sensors-Chasing%20Ghosts-984238)](https://doi.org/10.3390/s26092849)
+
 
 ![Scentience robot olfaction demonstration](media/scentience_robot.gif)
 
@@ -10,35 +13,95 @@ Chemical transport, instrument response, and navigation tools for robotic
 olfaction. Build scent-based tasks for robotics with Scentience sensors, 
 and popular third party sensors such as Sensirion, Sensortech SGX, PalmSens,
 Si-Ware, Hamamatsu, and more.
-To make this repository as accessible as possible, it contains a NumPy core 
-that runs on a laptop; optional Torch and Warp backends support
-conventional Isaac Sim and Isaac Lab workflows.
+Use MORobo to support conventional Isaac Sim & Isaac Lab workflows on top of
+the Nvidia ecosystem,
+or run everything on a laptop with a convenient CPU-only option.
 
-Developed by Kordel France and Scentience, Inc. The Scentience models build on
-the research listed in [CITATION.cff](CITATION.cff).
+Developed by Kordel Kade France and [Scentience, Inc.](https://scentience.ai)
 
-## Quick start
+[Cite MORobo](#citation) · [Related research](#built-on-the-shoulders-of-giants)
 
-Python 3.10 or newer; use the Python version required by your Isaac installation
-when running inside Isaac Sim.
+
+## Run on Isaac Lab
+
+When the motion of the robot itself is of interest, attach the gas sensors
+and an inertial measurement unit to a link of your desired robot. The adapter uses
+**Isaac Sim PhysX** and Python 3.12.
+
+[Install and verify](docs/ISAAC_COMPATIBILITY.md#live-checks) · [Mount a sensor](docs/ISAAC_INTEGRATION.md#attach-to-a-robot) · [Train a policy](docs/TRAINING.md)
+
+Build your simulations on top of either **Isaac Lab 3.1.0 with Isaac Sim 6.3.0**
+or on **Isaac Lab 3.0.0 with Isaac Sim 6.2.0**.
+Import your own robot or leverage Isaac Sim native robot platforms such as the cuboid,
+Go2, H1, Crazyflie and more. Base reinforcement learning and odometry
+algorithms are built in.
+
+To run:
 
 ```bash
+isaaclab -p /repo/scripts/validate_install.py --headless
+isaaclab -p /repo/scripts/verify_in_isaac.py --headless --robot cuboid --out /repo/runs/cuboid
+```
+
+*Note from prior release*
+Lab 3.1 removed the `./isaaclab.sh` wrapper. The `isaaclab` command works in
+both releases.
+
+
+## Run on CPU
+
+![A robot searches among obstacles. Three synchronized maps show the simulated gas plume, inferred wind and concentration, and estimated source probability.](media/robot_navigation.gif)
+
+*CPU simulation of a search for a gas source. The visualization, wind model,
+and source probability map draw on [Jin et al. (2026)](https://arxiv.org/abs/2611.25067).*
+
+For the first experiment **Python 3.10+ and NumPy** suffice.
+NumPy is the only required dependency.
+It requires neither a GPU nor an installation of Isaac Sim. On macOS or Linux, begin
+in the repository root. See [setup](SETUP.md) for Windows.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
 python -m pip install -e .
 python examples/01_minimal.py
 ```
 
+The [example](examples/01_minimal.py) places a probe 5 m downwind of an
+ethanol source. In the reference run the concentration at ten seconds was zero. It
+would be a little rash to conclude from this that the plume had missed
+the probe. Let us make the same observation at intervals of 50 ms.
+
 ```python
 from scentience_olfaction import OlfactionWorld
 
-world = OlfactionWorld.simple()
-world.step(0.05)
-reading = world.read((5.0, 0.0, 1.0))  # instrument output; each read advances the device
-truth = world.truth((5.0, 0.0, 1.0))   # ppm, for evaluation and debugging
+world = OlfactionWorld.simple(seed=0)
+probe = (5.0, 0.0, 1.0)
+ppm, red = [], []
+for _ in range(200):
+    world.step(0.05)
+    ppm.append(world.truth(probe)["ethanol"])
+    red.append(world.read(probe)["chem_left_red"])
+
+print("Peak and final ethanol (ppm)", max(ppm), ppm[-1])
+print("Left sensor resistance ratio range", min(red), max(red))
 ```
 
-NumPy is the only required dependency. Optional extras are `viz`, `envs`,
-`gpu`, `torch`, `train`, `bridge`, and `dev`. See [setup](SETUP.md) for installation,
-validation, and common problems.
+The [example run](docs/ISAAC_COMPATIBILITY.md#exposure-and-response-on-cpu)
+shows a positive concentration in **74 of the 200 samples** and a peak of
+**11.37 ppm**. This is the concentration in the air, given by `truth()`.
+The resistance ratio reported by `read()` depends also on the previous
+exposure of the instrument.
+
+We may now let the sensor probe move. The following experiment compares two
+[cast-and-surge strategies](examples/04_gym_baseline.py) on the same five
+seeds. The simulator can measure the distance to the source at every step,
+but the robot must decide how to proceed from its observations.
+
+```bash
+python -m pip install -e ".[envs]"
+python examples/04_gym_baseline.py
+```
 
 ## Capabilities
 
@@ -81,8 +144,10 @@ hardware readings to the NumPy workflow. Install `pip install -e ".[bridge]"`
 and run `python examples/07_scentience_sdk.py --ovl` for an offline example.
 
 ```python
+from scentience_olfaction import OlfactionWorld
 from scentience_olfaction.bridge import readings_to_numpy
 
+world = OlfactionWorld.simple(seed=0)
 world.step(0.05)
 frame = world.read_ble((2.0, 0.0, 1.0))
 array = readings_to_numpy(frame)  # [1, 14], explicit SDK compound order
@@ -119,39 +184,55 @@ Examples also cover [walls and wind](examples/02_walls_and_wind.py),
 [stereo sensing](examples/05_stereo_olfaction.py), and
 [manufacturer sensors](examples/06_configurable_sensors.py).
 
-## Isaac compatibility and scientific validation
 
-The maintainer verified the original integration in Isaac Sim 6.x / Isaac Lab
-3.x. The revised adapter targets that API; its current validation status and
-live checks are recorded in [Isaac compatibility](docs/ISAAC_COMPATIBILITY.md).
-Offline checks do not establish that every robot asset works in a live scene.
-The [validation record](docs/VALIDATION.md) lists the local test, packaging,
-training and visualization results, along with the remaining hardware checks.
+## Design an experiment
 
-```bash
-python -m pip install -e ".[dev]"
-python -m ruff check .
-python -m pytest -m "not isaac and not slow"
-```
+| Research question | Start here |
+| --- | --- |
+| How do wind and obstacles change exposure? | [Walls and wind](examples/02_walls_and_wind.py) · [Filament transport](docs/TRANSPORT.md) |
+| Can two sensors resolve which side the plume is on? | [Stereo sensing](examples/05_stereo_olfaction.py) · [Scentience models](docs/SCENTIENCE_MODELS.md) |
+| How does the instrument affect the signal? | [Sensirion and PalmSens profiles](docs/SENSOR_PROFILES.md) · [Configure a world](docs/CONFIGURATION.md) |
+| Which search strategy finds the source? | [Seeded benchmark](scripts/benchmark.py) · [Evaluation protocol](docs/RESEARCH_WORKFLOW.md) |
+| Can odor encounters help estimate motion? | [Olfactory inertial odometry](examples/03_olfactory_inertial_odometry.py) · [IMU integration](docs/ISAAC_INTEGRATION.md#native-isaac-sim-6-imu-and-oio) |
+| How can I compare simulations with device data? | [Offline example](examples/07_scentience_sdk.py) · [Scentience SDK](docs/SDK_INTEGRATION.md) |
 
-Run `python -m pytest -m slow` for the longer statistical checks. Tests cover
-conservation/loss, source schedules, stochastic replay, sensor dynamics,
-backend parity, partial resets, and learning interfaces. The plume statistics
-gate is a regression check for a specified benchmark, not a general validation
-of turbulent flows. Sensor bandwidth and event retention depend on calibration,
-plume parameters, sampling, and detection thresholds.
 
-For integration design and a proposed NVIDIA showcase/contribution scope, see
-[ecosystem assessment](docs/ECOSYSTEM.md). No NVIDIA endorsement is implied.
+## Built on the shoulders of giants
+
+The Scentience MORobo foundation builds on top of other notable research projects:
+
+**Olfactory navigation**: MORobo draws on two studies of how a robot can use odor and motion to find its way to a source.
+
+- K. K. France, O. Daescu, L. Khan, and R. Peddi (2026). [Chasing Ghosts: A Simulation-to-Real Olfactory Navigation Stack with Optional Vision Augmentation](https://doi.org/10.3390/s26092849). *Sensors*, **26**(9), 2849.
+- K. K. France and O. Daescu (2025). [Olfactory Inertial Odometry: Methodology for Effective Robot Navigation by Scent](https://doi.org/10.1109/UR65550.2025.11078037). *Proceedings of the 22nd International Conference on Ubiquitous Robots (UR)*, College Station, TX, USA, pp. 51–58.
+
+**Wind estimation and source localization**: The wind models, source probability maps, and CPU-based visualizations draw on the work of Jin and colleagues.
+
+- W. Jin, T. Wiedemann, H. Fan, A. Lilienthal, and A. Martinoli (2026). [Mapping the Wind to Find the Source: Online Physics-Informed Gas Source Localization with Mobile Robots](https://arxiv.org/abs/2611.25067). *arXiv* preprint, 2611.25067.
+
+**Gas dispersion**: MORobo implements the filament model of Farrell and colleagues. We used GADEN to check the behavior of the simulation.
+
+- J. A. Farrell, J. Murlis, X. Long, W. Li, and R. T. Cardé (2002). [Filament-Based Atmospheric Dispersion Model to Achieve Short Time-Scale Structure of Odor Plumes](https://doi.org/10.1023/A:1016283702837). *Environmental Fluid Mechanics*, **2**, 143–169.
+- J. Monroy, V. Hernandez-Bennetts, H. Fan, A. Lilienthal, and J. González-Jiménez (2017). [GADEN: A 3D Gas Dispersion Simulator for Mobile Robot Olfaction in Realistic Environments](https://doi.org/10.3390/s17071479). *Sensors*, **17**(7), 1479.
+
+____
+
+## Citation
+
+If you use MORobo, please cite the version used in your experiment.
+For the methods you use, please also cite the [original studies](#built-on-the-shoulders-of-giants).
+
+Kordel Kade France and Scentience, Inc. (2026).
+*Scentience Machine Olfaction for Robotics (MORobo) Toolkit* (version 2.5.1) [Computer software].
+Zenodo. [https://doi.org/10.5281/zenodo.25509092](https://doi.org/10.5281/zenodo.25509092)
+
+[Machine-readable citation](CITATION.cff) · [Additional method citations](NOTICE)
+
 
 ## License and contributions
 
-The existing [LICENSE](LICENSE), [sensor research model terms](scentience_olfaction/sensors/LICENSE_MODEL),
-[NOTICE](NOTICE), and [ACKNOWLEDGEMENTS](ACKNOWLEDGEMENTS) govern this repository.
-The sensor terms restrict use to research. This repository is **not licensed
-uniformly under Apache-2.0**. Its selected optional software dependencies use
-permissive licenses; Isaac runtime components and assets retain their own terms.
-See [dependency and provenance notes](docs/LICENSES_AND_PROVENANCE.md).
+The [software license](LICENSE) and [sensor model agreement](scentience_olfaction/sensors/LICENSE_MODEL)
+have distinct terms. The sensor model and its derivatives are limited to
+non-commercial research.
 
-Contributions should include calibration provenance, a focused functional test,
-and the runtime versions used for validation. See [CONTRIBUTING.md](CONTRIBUTING.md).
+[Setup](SETUP.md) · [Validation](docs/VALIDATION.md) · [Provenance](docs/LICENSES_AND_PROVENANCE.md) · [Notice](NOTICE) · [Acknowledgements](ACKNOWLEDGEMENTS) · [Contributing](CONTRIBUTING.md)

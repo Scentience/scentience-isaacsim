@@ -1,7 +1,7 @@
 """Inspect official Isaac Lab 3 source without importing or executing Isaac.
 
-Usage: python scripts/check_isaaclab_contract.py /path/to/IsaacLab
-Or pass one or more wheels containing isaaclab and isaaclab_physx source.
+Usage: python scripts/check_isaaclab_contract.py /path/to/IsaacLab/source
+Or pass one or more wheels containing isaaclab and isaaclab_isaacsim (Lab 3.0: isaaclab_physx) source.
 A passing result proves source shape only, never live PhysX or robot binding.
 """
 from __future__ import annotations
@@ -29,7 +29,9 @@ class Sources:
                 raise ValueError(f"not a source directory or wheel: {path}")
 
     def read(self, suffix):
-        matches = [(p, text) for p, text in self.files.items() if p.endswith(suffix)]
+        # Lab 3.1 renamed isaaclab_physx to isaaclab_isaacsim.
+        suffixes = (suffix, suffix.replace("isaaclab_physx/", "isaaclab_isaacsim/"))
+        matches = [(p, text) for p, text in self.files.items() if p.endswith(suffixes)]
         if len(matches) != 1:
             raise ValueError(f"expected one {suffix}, found {len(matches)}; provide Lab 3 + PhysX source")
         return matches[0][1]
@@ -72,6 +74,11 @@ def check_sources(sources):
         for member in ("_timestamp_last_update", "_timestamp", "_num_envs", "get_clone_plan"):
             if member not in text:
                 raise ValueError(f"missing {member}")
+        if "_elapsed_since_update" in text:  # Lab 3.1 clocks: the adapter invalidates reset rows itself
+            for name, expected in (("_invalidate_buffers", ["self", "env_mask"]),
+                                   ("_resolve_indices_and_mask", ["self", "env_ids", "env_mask"])):
+                if [a.arg for a in method(cls, name).args.args] != expected:
+                    raise ValueError(f"{name} API drift")
 
     def imu():
         cls = sources.cls("isaaclab/sensors/imu/base_imu_data.py", "BaseImuData")
@@ -84,11 +91,35 @@ def check_sources(sources):
 
     def views():
         method(sources.cls("isaaclab/assets/rigid_object/base_rigid_object.py", "BaseRigidObject"), "root_view")
-        method(sources.cls("isaaclab_physx/physics/physx_manager.py", "PhysxManager"), "get_physics_sim_view")
+        method(sources.cls("isaaclab/sim/simulation_context.py", "SimulationContext"), "physics_sim_view")
         text = sources.read("isaaclab_physx/sensors/imu/imu.py")
         for name in ("create_rigid_body_view", "get_transforms", "get_gravity"):
             if name not in text:
                 raise ValueError(f"PhysX Imu no longer uses {name}")
+        method(sources.cls("isaaclab_physx/physics/physx_manager.py", "PhysxManager"), "update_kinematics")
+
+    def scene():
+        # A sensor left unbound shares the origins of the scene its environment registered.
+        method(sources.cls("isaaclab/sim/simulation_context.py", "SimulationContext"), "get_scene_data_provider")
+        method(sources.cls("isaaclab/scene_data/scene_data_provider.py", "SceneDataProvider"),
+               "get_interactive_scene")
+        for name in ("sensors", "env_origins"):
+            method(sources.cls("isaaclab/scene/interactive_scene.py", "InteractiveScene"), name)
+        for suffix in ("isaaclab/envs/manager_based_env.py", "isaaclab/envs/direct_rl_env.py"):
+            text = sources.read(suffix)
+            if not 0 <= text.find("register_interactive_scene(self.scene)") < text.find("self.sim.reset()"):
+                raise ValueError(f"{suffix} no longer registers its scene before physics starts")
+
+    def launch():
+        for suffix, required in (
+            ("isaaclab/app/sim_launcher.py", {"add_launcher_args", "launch_simulation"}),
+            ("isaaclab/sim/utils/queries.py", {"path_expr_to_glob"}),
+        ):
+            tree = ast.parse(sources.read(suffix))
+            missing = required - {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+            if missing:
+                raise ValueError(f"missing {sorted(missing)} in {suffix}")
+        sources.cls("isaaclab_physx/physics/physx_manager_cfg.py", "PhysxCfg")
 
     def config():
         cls = sources.cls("isaaclab/sensors/sensor_base_cfg.py", "SensorBaseCfg")
@@ -103,6 +134,8 @@ def check_sources(sources):
     check("SensorBase masks, lazy capture, reset and clone initialization", sensor)
     check("lightweight Imu data and xyzw mount convention", imu)
     check("RigidObject root_view and PhysX sensor view access", views)
+    check("environment scene registration and origins", scene)
+    check("Lab 3 launch helpers, PhysxCfg and clone glob conversion", launch)
     check("sensor config and observation manager history", config)
     return results
 

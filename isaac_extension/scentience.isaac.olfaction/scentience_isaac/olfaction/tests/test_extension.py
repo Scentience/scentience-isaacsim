@@ -1,6 +1,6 @@
 """
-Standard Isaac Sim extension startup test (the [[test]] entry in
-extension.toml runs this under Kit's test runner). Runs ONLY inside Isaac.
+Standard Isaac Sim extension startup test (Kit's default test
+configuration runs this under its test runner). Runs ONLY inside Isaac.
 """
 import omni.kit.test
 
