@@ -12,9 +12,8 @@ CITATION REQUEST
 If you use this software in work you publish, please cite it:
 
   France, Kordel K. and Scentience, Inc. (2026).
-  scentience-olfaction: olfactory sensing and chemical plume simulation
-  for Isaac Sim. Version 0.1.0. Apache-2.0.
-  https://github.com/scentience/scentience-isaacsim
+  Scentience Machine Olfaction for Robotics (MORobo) Toolkit.
+  Version 2.5.1. Zenodo. https://doi.org/10.5281/zenodo.25509092
 
 Machine-readable metadata is in CITATION.cff.
 

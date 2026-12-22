@@ -1,12 +1,15 @@
 # Training with chemical and inertial observations
 
+In the plane we need give only the forward speed and the rate of turning.
+On a quadruped the realization of even so simple a command is a problem
+in itself. We may, however, study the choice of direction before settling
+the question of how the robot is to accomplish the turn.
+
 ## Runnable standalone reference
 
-Use [scripts/train_sb3.py](../scripts/train_sb3.py) with
-[configs/navigation.json](../configs/navigation.json) for the implemented CPU
-navigation environment. It supports PPO, SAC and TD3 with saved observation
-history and normalization. This trains planar navigation, not Isaac robot
-actuation or a locomotion/flight controller.
+The [standalone trainer](../scripts/train_sb3.py) uses the
+[planar navigation environment](../configs/navigation.json) on a CPU.
+It supports PPO, SAC and TD3, observation history and normalization.
 
 ```bash
 python scripts/train_sb3.py --algorithm ppo --config configs/navigation.json --steps 100000 --out runs/ppo_trial
@@ -20,30 +23,24 @@ current standalone command interface and [SETUP.md](../SETUP.md) for dependencie
 
 ## Isaac task status
 
-The former `Isaac-PlumeNav-Scentience-v0` registration has been removed. Its
-class did not spawn a robot/sensor or apply actions, declared 11 observations
-but produced 8, used world wind as body wind, and had no runner configuration.
-Registering it made an incomplete sketch appear trainable.
+For an Isaac experiment, supply the robot and its locomotion or flight
+controller. MORobo provides the chemical sensor, inertial observations,
+MDP terms and a registry helper for the completed task. The former
+`Isaac-PlumeNav-Scentience-v0` registration has been retired. The
+[fixed-root experiment](ISAAC_COMPATIBILITY.md) tests the instruments
+while leaving the question of locomotion open.
 
-The integration now provides a robot-agnostic sensor, standard Imu adapters,
-MDP terms, and a **usable explicit registry helper** for completed robot tasks.
-It does not register a replacement generic robot/controller or ship arbitrary
-runner hyperparameters as a tested robot policy. The fixed-root live smoke is
-sensor verification, not an RL task.
-
-Generate an external task using the [official Lab 3 generator](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/developer-tools/template_generator.html):
+Begin with the [Lab 3 project generator](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/developer-tools/template_generator.html).
 
 ```bash
 isaaclab --new
 ```
 
-Lab 3.0.0 also accepts `./isaaclab.sh --new`; Lab 3.1 removed that wrapper.
-Generate the project from the Lab checkout you will run, because its
-`pyproject.toml` points at that checkout's packages by relative path. Select a
-direct or manager-based
-workflow and the runner libraries you need. Keep the generated task-specific
-runner configs. For each robot, implement and verify these components before
-starting training:
+Lab 3.0.0 also accepts `./isaaclab.sh --new`. Lab 3.1 removed that wrapper.
+Generate the project from the Lab checkout you intend to use, since the
+paths in its `pyproject.toml` are relative. Select a direct or manager-based
+workflow and keep the generated runner configurations. Verify the following
+for each robot before training.
 
 1. Its asset, rigid mounting link, articulation actuators and action mapping.
    A navigation policy for a quadruped/humanoid commonly commands an existing
@@ -150,10 +147,11 @@ works with every Isaac task or observation structure.
 
 ## Observation history and privileged information
 
-Chemical sensor response, sampling delays and intermittent plumes make temporal
-context useful. Isaac already implements per-term history, so use the
-[ObservationTermCfg](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab/isaaclab/managers/manager_term_cfg.py)
-fields rather than introducing another read-driven history buffer:
+The same reading may occur as the robot enters a plume and as it leaves.
+To distinguish these cases we may give the policy a short history of
+readings. For a recurrent treatment see [Singh et al.](https://www.nature.com/articles/s42256-022-00599-w).
+Here we retain eight observations by means of Isaac Lab’s
+[ObservationTermCfg](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/source/isaaclab/isaaclab/managers/manager_term_cfg.py).
 
 ```python
 from isaaclab.managers import ObservationGroupCfg, ObservationTermCfg, SceneEntityCfg

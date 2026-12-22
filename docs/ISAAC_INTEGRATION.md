@@ -1,8 +1,10 @@
-# Isaac Sim 6 / Isaac Lab 3 integration
+# MORobo in Isaac Sim 6 and Isaac Lab 3
 
-The adapter is live-validated on Isaac Lab 3.1.0 with Isaac Sim 6.3.0 and on Isaac
-Lab 3.0.0 with Isaac Sim 6.2.0. See [compatibility and evidence](ISAAC_COMPATIBILITY.md)
-for the results, the commands and what those runs do not establish.
+A robot turns about its vertical axis without translating. Has the probe
+moved? If it is mounted a little ahead of the axis, it has described an arc.
+Two probes on the same rigid body may in this way pass through quite
+different parts of a plume. We must therefore specify the position of each
+probe on its link and the instant at which we take the observation.
 
 ## Upstream contract and scope
 
@@ -74,10 +76,11 @@ imu = ImuCfg(
 )
 ```
 
-Here the 4 cm stereo separation is an **example**, not a calibrated board
-measurement. Probes default to coincident positions. Positions are in meters;
-probe coordinates are relative to the mounted sensor frame. Both the ancestor
-link pose and configured offset rotation affect the probes in full 3D.
+We have chosen a separation of 4 cm for this experiment. The default puts
+both probes at the same point. Their positions are given in meters in the
+mounted sensor frame. The link pose and offset rotation together determine
+the position of each probe in space. To investigate the effect of a wake
+or of rotor wash we must also supply the corresponding airflow field.
 
 A fixed child prim is resolved to its nearest rigid ancestor using Lab's clone
 plan helper. The fixed child transform, configured offset, and parent world
@@ -105,7 +108,7 @@ raises an error.
 
 ## Clocks, lazy sampling and reset
 
-The normal physics loop is sufficient:
+One step of the physics loop suffices to advance the plume.
 
 ```python
 scene.write_data_to_sim()
@@ -114,25 +117,26 @@ scene.update(sim.get_physics_dt())
 reading = scene["nose"].data
 ```
 
-`OlfactorySensor.update(dt)` advances transport once per physics update. Do not
-call the removed `_step_plume()` or add a plume step in `_pre_physics_step`.
-In normal DirectRLEnv and manager environments, scene updates already occur
-inside the physics loop; adding a second update would double elapsed time.
+The scene calls `OlfactorySensor.update(dt)` once per physics step in both
+direct and manager-based environments. A second call in
+`_pre_physics_step` would give the plume twice the elapsed time.
 
-SensorBase controls capture cadence. `data` calls `_update_outdated_buffers()`;
-repeated reads at one timestamp cannot advance the device or draw fresh noise.
-Actual device dt is the simulation time since that row's last capture, **not** the
-configured period. A 50 ms sensor on a 30 ms step can therefore capture at
-60 ms. If a lazy consumer skips reads, its next measurement integrates the
-current input held over that entire elapsed interval. This aliases unobserved
-whiffs and approximates the entire exposure history by its final concentration.
-**For physical device dynamics, use `update_period=0.0` and construct the scene
-with `lazy_sensor_update=False`.** Then integrate exposure at physics ticks and
-let the device's internal sampling cadence hold its published values. Do not
-set Lab update_period to five seconds to imitate a CO2 instrument: that skips
-exposure history even though the manufacturer model already has a sample clock.
-A nonzero Lab period is an explicit speed/accuracy approximation. Setting only
-`lazy_sensor_update=False` cannot recover input between nonzero-period captures.
+Suppose we require an observation every 50 ms and advance the scene in
+steps of 30 ms. The first opportunity to observe after 50 ms occurs at
+60 ms. The instrument must consequently be allowed 60 ms to respond.
+`SensorBase` schedules the captures. A read of `data` calls
+`_update_outdated_buffers()`. Repeated reads at the same instant leave
+the instrument and its noise unchanged.
+
+There is a more serious difficulty if we omit observations. The next
+capture applies the final concentration to the entire interval since the
+previous capture. A whiff which began and ended in the meantime is lost.
+
+**For the response to a varying exposure, use `update_period=0.0` and
+`lazy_sensor_update=False`.** The instrument then integrates the exposure
+at each physics step. Its internal clock can still report a CO₂ reading
+once in five seconds. A five-second Lab period would instead discard the
+intervening exposure, even with lazy updates disabled.
 
 At time zero, pose is available but channel buffers are zero and `valid=False`.
 An initial/reset read does not draw noise or advance device time. A positive

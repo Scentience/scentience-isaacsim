@@ -2,15 +2,12 @@
 
 ## Repository terms
 
-The authoritative terms are [LICENSE](../LICENSE),
-[LICENSE_MODEL](../scentience_olfaction/sensors/LICENSE_MODEL),
-[NOTICE](../NOTICE) and [ACKNOWLEDGEMENTS](../ACKNOWLEDGEMENTS). None was changed
-in this update. The sensor model terms limit use and derivatives to research.
-Earlier Apache-2.0 package/citation metadata was inaccurate and has been removed;
-that correction does not change or replace any license grant.
+See the [software license](../LICENSE), [sensor model agreement](../scentience_olfaction/sensors/LICENSE_MODEL),
+[notice](../NOTICE) and [acknowledgements](../ACKNOWLEDGEMENTS).
+The sensor model and its derivatives are limited to non-commercial research.
+The [changelog](../CHANGELOG.md), [sensor equations](SCENTIENCE_MODELS.md)
+and [instrument profiles](SENSOR_PROFILES.md) describe the modifications.
 
-New sensor modifications are described in [the changelog](../CHANGELOG.md),
-[SCENTIENCE_MODELS.md](SCENTIENCE_MODELS.md) and [SENSOR_PROFILES.md](SENSOR_PROFILES.md).
 Scentience Sensor Research Model is licensed under the Scentience Sensor
 Research Model License Agreement.
 
@@ -29,32 +26,24 @@ Research Model License Agreement.
 | [PyYAML](https://github.com/yaml/pyyaml/blob/main/LICENSE) | MIT | Optional species file parser |
 | pytest, pytest-cov, Ruff, build, SciPy | MIT, BSD or Apache/MIT | Development and tests |
 
-The training extra uses Stable-Baselines3 without proprietary calibration
-services. The optional `bridge` extra installs the Scentience Python SDK.
-Its 2.2.2 wheel includes Apache-2.0 terms; the earlier characterization of that
-client as nonpermissive was incorrect. The package's license is distinct from
-this repository's custom terms. No existing license files were changed.
-The downloaded SDK wheel SHA256 was
-`713b9f1020cf93ef4346381140a39cfe55aacfabebb93e9fcc52f1a5a1581692`.
-SDK model weights and hosted services are not dependencies of this integration.
-No GADEN code or new copyleft runtime has been introduced. Other Isaac learning
-runners are documented integrations, not mandatory dependencies.
+The optional `bridge` extra uses the Scentience Python SDK. Its Apache-2.0
+terms apply to that package. The SHA-256 digest of the 2.2.2 wheel examined
+was `713b9f1020cf93ef4346381140a39cfe55aacfabebb93e9fcc52f1a5a1581692`.
+The integration requires neither model weights nor hosted services.
 
-This is a direct-dependency inventory, not an assertion that every asset, binary
-or transitive component in a full Isaac installation has identical terms.
-Isaac runtime/asset licensing remains governed by NVIDIA's distributions;
-no robot meshes, firmware or proprietary SDKs are redistributed here.
+The table covers selected direct dependencies. NVIDIA distributes the
+Isaac runtime and robot assets separately under its own terms. MORobo
+includes no robot meshes, firmware, proprietary SDKs or GADEN code.
 
 ## Equations, calibration and evidence
 
-Filament transport follows the cited Farrell model; turbulent-plume statistics
-are discussed against Celani et al. Instrument profiles identify manufacturer
-sources and simulation assumptions. Published response times from another
-sensor setup do not establish accuracy on Scentience hardware. The evidence
-registry distinguishes assumed, synthesized, digitized, datasheet and measured
-values; use scoped `claim_check()` for claims depending on registered values.
-The registry is not complete coverage of every configurable coefficient.
+The [transport equations](CHEMICAL_MODEL.md) follow Farrell et al.
+The [statistical comparison](RESEARCH_WORKFLOW.md#statistical-interpretation)
+uses the results of Celani et al.
 
-Keep calibration data and their permitted use with your experiment record.
-A calibration ID identifies a dataset or experiment; it is not a certification
-of accuracy. No manufacturer firmware or SDK was copied into the new models.
+A response time measured on one instrument becomes an assumption the
+moment we use it for a second, unexamined instrument. The evidence
+registry distinguishes measured, digitized, synthesized, datasheet and
+assumed values. Use `claim_check()` for the registered coefficients on
+which a result depends. Keep the calibration data, their identifiers
+and the conditions of their use with the record of the experiment.

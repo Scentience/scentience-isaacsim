@@ -1,12 +1,18 @@
 # Isaac compatibility and validation evidence
 
-**Live validation passed on December 21, 2026** on a DGX Spark, with
-[Isaac Lab 3.1.0](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.1.0) and
-[Isaac Sim 6.3.0](https://github.com/isaac-sim/IsaacSim/releases/tag/v6.3.0), and with
-[Isaac Lab 3.0.0](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.0.0) and
-[Isaac Sim 6.2.0](https://github.com/isaac-sim/IsaacSim/releases/tag/v6.2.0).
-Both pairs use Isaac Sim PhysX, and each Lab release pins its Sim version.
-The earlier Windows and Mac runs below created no Kit scene.
+We can assign a probe its position in advance, or we can require the
+simulator to obtain it from the pose of a link. In the former case even a
+perfect result would tell us very little about the mounting of the probe.
+The Windows and Mac checks below used prescribed positions. The December 21
+experiments on a DGX Spark used live Kit scenes with the robot roots fixed.
+
+The mounting and reset checks passed on both Isaac Sim PhysX installations.
+Each Lab release specifies its corresponding Sim version.
+
+- [Isaac Lab 3.1.0](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.1.0) with [Isaac Sim 6.3.0](https://github.com/isaac-sim/IsaacSim/releases/tag/v6.3.0)
+- [Isaac Lab 3.0.0](https://github.com/isaac-sim/IsaacLab/releases/tag/v3.0.0) with [Isaac Sim 6.2.0](https://github.com/isaac-sim/IsaacSim/releases/tag/v6.2.0)
+
+[Repeat the live checks](#live-checks) · [Inspect the CPU measurements](#exposure-and-response-on-cpu) · [Limits](#limits-and-earlier-evidence)
 
 ## December 21, 2026 · DGX Spark live checks
 

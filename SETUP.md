@@ -1,8 +1,19 @@
-# Installation and validation
+# MORobo installation and validation
+
+The choice of installation depends on the experiment. If we prescribe the
+motion of a probe, we can study its exposure and response on a laptop. If
+we wish the motion of a particular robot link to determine the position of
+the probe, we must also provide for the dynamics of that robot.
+
+The distribution is `scentience-olfaction`. The two Python imports are
+`scentience_olfaction` for the core and `scentience_isaaclab` for the adapter.
 
 ## Standalone Python
 
-Use Python 3.10 or newer. Linux, macOS and Windows can run the NumPy core.
+Begin in the repository root with Python 3.10 or later on Linux, macOS or
+Windows. NumPy suffices for the [first experiment](README.md#run-on-cpu).
+The installation below includes Matplotlib for the figures and Gymnasium
+for the search experiments.
 
 ```bash
 python -m venv .venv
@@ -11,29 +22,33 @@ python -m pip install -e ".[viz,envs]"
 python examples/01_minimal.py
 ```
 
-On Windows, activate with `.venv\Scripts\Activate.ps1`. Run commands from the
-repository root. Optional extras: `gpu` (Warp), `torch` (batched device),
-`train` (Stable-Baselines3), `yaml` (species registry), and `dev` (development
-and validation tools). Use `test` for CPU CI without Torch/Warp.
+On Windows activate the environment with `.venv\Scripts\Activate.ps1`.
+The remaining extras are independent choices.
 
-For the optional Scentience Python SDK, use `python -m pip install -e ".[bridge]"`.
-The bridge supports `scentience>=2.2.2,<3`; the offline example
-`python examples/07_scentience_sdk.py --ovl` needs no API key, radio or model
-download. See [SDK integration](docs/SDK_INTEGRATION.md) for live hardware use.
+| Extra | Purpose |
+| --- | --- |
+| `gpu`, `torch` | Warp transport and a batched sensor model, respectively |
+| `train`, `yaml` | Stable-Baselines3 training and the optional species file parser |
+| `test`, `dev` | CPU checks without Torch or Warp, or the complete development environment |
+| `bridge` | Exchange of readings with the [Scentience SDK](docs/SDK_INTEGRATION.md) |
+
+For an offline trial of the bridge, install with
+`python -m pip install -e ".[bridge]"` and run
+`python examples/07_scentience_sdk.py --ovl`. This uses
+`scentience>=2.2.2,<3` and requires no radio, API key or model download.
 
 ## Isaac Sim and Isaac Lab
 
-Use the [setup and live validation commands](docs/ISAAC_COMPATIBILITY.md#live-checks)
-for Lab 3.1.0 with Sim 6.3.0, or for Lab 3.0.0 with Sim 6.2.0.
-Install Scentience into Lab's Python 3.12 environment. Keep the Torch, Warp,
-NumPy, CUDA and Kit versions selected by Lab. A standalone installation
-does not provide Isaac Sim.
+In this case begin with the [Isaac installation](docs/ISAAC_COMPATIBILITY.md#live-checks).
+The pairs tested were Lab 3.1.0 with Sim 6.3.0 and Lab 3.0.0 with Sim 6.2.0.
+Install MORobo in Lab’s Python 3.12 environment, retaining the versions of
+Torch, Warp, NumPy, CUDA and Kit selected by Lab.
 
-See [the integration guide](docs/ISAAC_INTEGRATION.md) for scene configuration.
-The optional Kit extension lives in `isaac_extension/scentience.isaac.olfaction`.
-Add `isaac_extension` to Extension Manager search paths after installing the core.
-The extension does not depend on `isaacsim.core.api`, so it also loads in Isaac
-Lab's Kit applications.
+The [integration guide](docs/ISAAC_INTEGRATION.md) describes the scene.
+To use the optional Kit extension, add `isaac_extension` to the Extension
+Manager search paths after installing the core. The extension is
+`scentience.isaac.olfaction`. It can also load in Lab’s Kit applications
+since it has no dependency on `isaacsim.core.api`.
 
 ## Verify changes
 

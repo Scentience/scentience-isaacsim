@@ -1,6 +1,13 @@
-# Scentience SDK and NumPy workflows
+# MORobo and the Scentience Python SDK
 
-Install the optional Python integration from the repository root:
+Suppose we know the resistance of a sensor and its calibration in ethanol.
+We can ask what concentration of ethanol would have produced this resistance
+in the calibration experiment. It is a considerably stronger assertion
+that the air in the present experiment contained just this much ethanol.
+The distinction matters whenever the air contains a mixture or the
+instrument has had insufficient time to respond.
+
+Run the [offline example](../examples/07_scentience_sdk.py) from the repository root.
 
 ```bash
 python -m pip install -e ".[bridge]"
@@ -52,14 +59,13 @@ number repeated under every gas that die serves (`C2H5OH_A`, `CO_A`, ...).
 `unit_packet(reading, device_config=device.cfg)` builds that layout from the same
 inversion; `ble_frame` keeps the SDK's un-suffixed compound list, one side at a time.
 
-The SDK reports compounds while this simulator exposes 11 instrument channels.
-The bridge performs a static primary-analyte inversion for RED → ethanol,
-NH₃ → ammonia and OX → NO₂, including the opposite OX response polarity.
-This is an equivalent-concentration feature: lag, drift, environmental
-response and cross-sensitivity can bias it. It does not reproduce proprietary
-firmware or recover the composition of a mixture. A custom MOX calibration
-without the respective primary analyte omits that compound. EC current cannot
-be identified as a unique compound and remains in the raw instrument reading.
+The SDK names compounds. MORobo records eleven instrument channels.
+The bridge inverts the static calibration of RED for ethanol, NH₃ for
+ammonia and OX for NO₂, allowing for the opposite polarity of OX. Drift,
+temperature, humidity and sensitivity to other gases all affect these
+equivalent concentrations. If a custom calibration omits the primary
+analyte, the bridge omits that compound. Electrochemical currents remain
+in the raw reading since the current alone cannot identify the gas.
 
 Frames label their simulated compound units and attribution using `_sim_*`
 metadata. Use `include_sim_metadata=False` for consumers that accept only SDK
@@ -69,8 +75,8 @@ creates dictionaries; it is not a BLE peripheral or network server.
 
 ## Hardware and recorded readings
 
-Use the real [PyPI SDK](https://pypi.org/project/scentience/) to own connections,
-credentials, device discovery and streaming:
+The [Python SDK](https://pypi.org/project/scentience/) handles credentials,
+discovery, connections and streaming from a physical instrument.
 
 ```python
 import os
@@ -90,12 +96,12 @@ associate rows with UIDs. `readings_to_numpy(json.load(file))` also accepts SDK
 JSON exports. Pass `fields=("CO2", "ENV_temperatureC")` for another explicit
 column selection. No code sorts a changing set of packet keys into features.
 
-Missing compounds default to zero according to the documented BLE omission
-rule. Set `missing=np.nan` to preserve missingness instead. Present invalid
-values raise. Conversion retains numeric units from the source; the hardware
-schema does not declare compound units, so confirm them for your firmware
-before comparing hardware values to simulated ppm. These compound arrays are
-not interchangeable with the 11-channel raw observation used by the Gym task.
+The BLE convention assigns zero to an omitted compound. Use
+`missing=np.nan` to distinguish an omission from a reported zero. Invalid
+values raise an error. Conversion preserves the units of the original
+numbers. Since the hardware schema leaves the compound units unspecified,
+check the firmware convention before comparing them with simulated ppm.
+The Gym environment expects the eleven instrument channels directly.
 
 ## OVL preprocessing
 
